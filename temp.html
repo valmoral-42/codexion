@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Codexion: Concurrency Mastery</title>
+    <style>
+        /* CSS Variables & Strict Color Palette */
+        :root {
+            /* Base Colors */
+            --dark-purple: #2f1c4e;
+            --medium-purple: #a995cc;
+            --light-purple: #dbd5e6;
+            --dark-teal: #3ea3a3;
+            --light-teal: #a3d4d4;
+
+            /* Light Theme Default Mappings */
+            --bg-color: #d1c7e5;
+            --text-color: var(--dark-purple);
+            --card-bg: #dbd5e6;
+            --card-text: var(--dark-purple);
+            --accent-color: var(--dark-teal);
+            --header-bg: var(--medium-purple);
+            --header-text: var(--dark-purple);
+            --table-color: rgba(42, 13, 92, 0.1);
+        }
+
+        [data-theme="dark"] {
+            /* Dark Theme Mappings */
+            --bg-color: #2f1c4e;
+            --text-color: var(--light-purple);
+            --card-bg: #b1a9c0;
+            --card-text: var(--dark-purple); /* Ensures contrast on medium-purple cards */
+            --accent-color: var(--light-teal);
+            --header-bg: #1a083a; /* Slightly darker than dark purple for header depth */
+            --header-text: var(--light-purple);
+            --table-color: rgba(219, 213, 230, 0.15);
+        }
+
+        /* Global Styles */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            line-height: 1.6;
+            padding-top: 80px; /* Space for fixed header */
+        }
+
+        h1, h2, h3 {
+            margin-bottom: 1rem;
+            line-height: 1.2;
+        }
+
+        code {
+            font-family: 'Courier New', Courier, monospace;
+            background-color: rgba(0, 0, 0, 0.1);
+            padding: 0.2rem 0.4rem;
+            border-radius: 4px;
+            font-weight: bold;
+            color: var(--accent-color);
+        }
+
+        /* Header */
+        header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 70px;
+            background-color: var(--header-bg);
+            color: var(--header-text);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 2rem;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+            z-index: 1000;
+        }
+
+        .header-title {
+            font-size: 1.5rem;
+            font-weight: 800;
+            letter-spacing: 1px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .theme-toggle {
+            background-color: var(--accent-color);
+            color: var(--dark-purple);
+            border: none;
+            padding: 0.6rem 1.2rem;
+            border-radius: 20px;
+            font-weight: bold;
+            cursor: pointer;
+            outline: none;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+        }
+
+        .theme-toggle:hover {
+            transform: scale(1.05);
+            filter: brightness(1.1);
+        }
+
+        /* Layout Containers */
+        main {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        section {
+            margin-bottom: 4rem;
+        }
+
+        .section-header {
+            text-align: center;
+            margin-bottom: 2rem;
+            border-bottom: 2px solid var(--accent-color);
+            padding-bottom: 1rem;
+            display: inline-block;
+            left: 50%;
+            position: relative;
+            transform: translateX(-50%);
+        }
+
+        /* Grid System */
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 2rem;
+        }
+
+        /* Card Styling */
+        .card {
+            background-color: var(--card-bg);
+            color: var(--card-text);
+            padding: 2rem;
+            border-radius: 16px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            border-top: 5px solid var(--accent-color);
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .card:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.2);
+            border-top-width: 8px;
+        }
+
+        .card h3 {
+            color: var(--accent-color);
+            border-bottom: 1px solid rgba(42, 13, 92, 0.1);
+            padding-bottom: 0.5rem;
+        }
+
+        /* Section 1: Visual Overview Diagram */
+        .overview-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background-color: var(--card-bg);
+            color: var(--card-text);
+            padding: 3rem;
+            border-radius: 16px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+        }
+
+        .diagram-wrapper {
+            position: relative;
+            width: 320px;
+            height: 320px;
+            margin: 2rem 0 4rem 0;
+            background-color: var(--table-color);
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border: 2px dashed var(--accent-color);
+        }
+
+        .compiler {
+            width: 90px;
+            height: 90px;
+            background-color: var(--dark-purple);
+            border-radius: 16px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: var(--light-teal);
+            font-weight: 800;
+            text-align: center;
+            font-size: 0.9rem;
+            box-shadow: 0 0 20px var(--accent-color);
+            z-index: 2;
+            padding: 10px;
+        }
+
+        .coder {
+            position: absolute;
+            width: 70px;
+            height: 70px;
+            background-color: var(--bg-color);
+            border: 4px solid var(--accent-color);
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: var(--text-color);
+            font-weight: 900;
+            font-size: 1.2rem;
+            z-index: 3;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+        }
+
+        /* Positioning 4 Coders */
+        .coder-1 { top: -35px; left: 125px; } /* Top */
+        .coder-2 { right: -35px; top: 125px; } /* Right */
+        .coder-3 { bottom: -35px; left: 125px; } /* Bottom */
+        .coder-4 { left: -35px; top: 125px; } /* Left */
+
+        .dongle {
+            position: absolute;
+            width: 20px;
+            height: 45px;
+            background-color: var(--accent-color);
+            border-radius: 10px;
+            z-index: 1;
+            box-shadow: inset 0 0 5px rgba(0,0,0,0.3);
+        }
+
+        /* Positioning 4 Dongles */
+        .dongle-1 { top: 40px; right: 55px; transform: rotate(45deg); }
+        .dongle-2 { bottom: 40px; right: 55px; transform: rotate(-45deg); }
+        .dongle-3 { bottom: 40px; left: 55px; transform: rotate(45deg); }
+        .dongle-4 { top: 40px; left: 55px; transform: rotate(-45deg); }
+
+        .diagram-text {
+            text-align: center;
+            max-width: 800px;
+            font-size: 1.1rem;
+        }
+
+        /* Monitor Thread Banner */
+        .monitor-banner {
+            background: linear-gradient(135deg, var(--dark-purple), var(--medium-purple));
+            color: var(--light-purple);
+            padding: 3rem;
+            border-radius: 16px;
+            text-align: center;
+            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.2);
+            position: relative;
+            border: 2px solid var(--accent-color);
+        }
+
+        .monitor-banner h2 {
+            color: var(--light-teal);
+            font-size: 2rem;
+        }
+
+        .latency-badge {
+            display: inline-block;
+            background-color: var(--accent-color);
+            color: var(--dark-purple);
+            padding: 0.5rem 1rem;
+            border-radius: 30px;
+            font-weight: 900;
+            font-size: 1.2rem;
+            margin-top: 1rem;
+            box-shadow: 0 0 15px var(--accent-color);
+        }
+
+        /* Responsive adjustments */
+        @media (max-width: 768px) {
+            .diagram-wrapper {
+                transform: scale(0.8);
+                margin: 0 0 2rem 0;
+            }
+            .header-title { font-size: 1.2rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Header & Theme Toggle -->
+    <header>
+        <div class="header-title">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="16 18 22 12 16 6"></polyline>
+                <polyline points="8 6 2 12 8 18"></polyline>
+            </svg>
+            CODEXION
+        </div>
+        <button id="theme-toggle" class="theme-toggle">☀️ Light Mode</button>
+    </header>
+
+    <main>
+        <!-- Section 1: Overview -->
+        <section id="overview">
+            <h2 class="section-header">The Co-working Hub</h2>
+            <div class="overview-container">
+                <div class="diagram-wrapper">
+                    <!-- Central Compiler -->
+                    <div class="compiler">Quantum Compiler</div>
+                    
+                    <!-- Coders -->
+                    <div class="coder coder-1">C1</div>
+                    <div class="coder coder-2">C2</div>
+                    <div class="coder coder-3">C3</div>
+                    <div class="coder coder-4">C4</div>
+
+                    <!-- USB Dongles -->
+                    <div class="dongle dongle-1"></div>
+                    <div class="dongle dongle-2"></div>
+                    <div class="dongle dongle-3"></div>
+                    <div class="dongle dongle-4"></div>
+                </div>
+                <p class="diagram-text">
+                    <strong>The Race Against Time:</strong> Coders sit in a circular arrangement, sharing limited USB dongles. 
+                    A coder needs <strong>both</strong> their left and right dongle simultaneously to compile their code. 
+                    If they wait too long without compiling, they burn out! The simulation demands flawless thread orchestration to prevent deadlocks and starvation.
+                </p>
+            </div>
+        </section>
+
+        <!-- Section 2: POSIX Threads -->
+        <section id="threads">
+            <h2 class="section-header">POSIX Threads Foundation</h2>
+            <div class="grid-container">
+                <div class="card">
+                    <h3><code>pthread_create</code></h3>
+                    <p>
+                        Spawns a new concurrent execution thread. In Codexion, every coder is an independent thread running an infinite loop: 
+                        <br><br><strong>Compile ➔ Debug ➔ Refactor ➔ Repeat</strong>.
+                    </p>
+                    <p style="margin-top: 1rem; font-size: 0.9rem; opacity: 0.8;">
+                        Allocates resources so the OS can schedule the coder concurrently with peers.
+                    </p>
+                </div>
+                <div class="card">
+                    <h3><code>pthread_join</code></h3>
+                    <p>
+                        Forces the main thread to pause and wait for a specific target thread to terminate.
+                    </p>
+                    <p style="margin-top: 1rem; font-size: 0.9rem; opacity: 0.8;">
+                        Crucial during the shutdown phase. Once the simulation ends (via burnout or completion), the main process must <code>join</code> all coders to safely free memory and avoid memory leaks.
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 3: Synchronization -->
+        <section id="sync">
+            <h2 class="section-header">Resource Synchronization</h2>
+            <div class="grid-container">
+                <div class="card">
+                    <h3>Mutexes <code>pthread_mutex_t</code></h3>
+                    <p>
+                        <strong>Mutual Exclusion.</strong> Mutexes act as strict locks to prevent Data Races. 
+                        When two coders reach for the exact same dongle, the mutex guarantees that only one succeeds.
+                    </p>
+                    <ul style="margin-top: 1rem; margin-left: 1.5rem; font-size: 0.9rem;">
+                        <li>Locking dongle state and queues.</li>
+                        <li>Locking console output to strictly serialize logs.</li>
+                        <li>Protecting the coder's <code>last_compile_start</code> timestamp.</li>
+                    </ul>
+                </div>
+                <div class="card">
+                    <h3>Condition Variables <code>pthread_cond_t</code></h3>
+                    <p>
+                        Allows a thread to go to sleep safely and wake up only when a specific condition is met, preventing CPU-intensive <code>while(1)</code> busy-waiting loops.
+                    </p>
+                    <ul style="margin-top: 1rem; margin-left: 1.5rem; font-size: 0.9rem;">
+                        <li><code>cond_wait</code>: Sleep until a dongle is freed.</li>
+                        <li><code>cond_timedwait</code>: Sleep until a dongle's cooldown perfectly expires.</li>
+                        <li><code>cond_broadcast</code>: Wake everyone up when the simulation stops.</li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 4: Scheduling & Cooldowns -->
+        <section id="scheduling">
+            <h2 class="section-header">Scheduling Algorithms</h2>
+            <div class="grid-container">
+                <div class="card">
+                    <h3>FIFO vs EDF</h3>
+                    <p>When multiple coders request the same dongle, the <strong>Scheduler</strong> decides:</p>
+                    <ul style="margin-top: 0.5rem; margin-left: 1.5rem; font-size: 0.95rem;">
+                        <li><strong>FIFO:</strong> First In, First Out. Access is granted strictly based on who requested it first.</li>
+                        <li><strong>EDF:</strong> Earliest Deadline First. Access is granted to the coder whose burnout deadline is closest. Prevents starvation for coders living on the edge.</li>
+                    </ul>
+                </div>
+                <div class="card">
+                    <h3>Priority Queue (Min-Heap)</h3>
+                    <p>
+                        Because standard C doesn't provide built-in collections, you must manually implement a <strong>Binary Min-Heap</strong>.
+                    </p>
+                    <p style="margin-top: 1rem; font-size: 0.9rem; opacity: 0.8;">
+                        Each dongle manages a heap of pending requests. The top node (min value) is either the earliest arrival time (FIFO) or the earliest burnout deadline (EDF). Yields O(log n) efficiency.
+                    </p>
+                </div>
+                <div class="card">
+                    <h3>Dongle Cooldown</h3>
+                    <p>
+                        Once released, a dongle is completely unusable by anyone until <code>dongle_cooldown</code> milliseconds have elapsed.
+                    </p>
+                    <p style="margin-top: 1rem; font-size: 0.9rem; opacity: 0.8;">
+                        Requires the use of <code>gettimeofday</code> to calculate absolute system time, pairing it with <code>pthread_cond_timedwait</code> to wake threads exactly when the cooldown dissipates.
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 5: The Monitor Thread -->
+        <section id="monitor">
+            <div class="monitor-banner">
+                <h2>The Monitor Thread (The Grim Reaper)</h2>
+                <p style="max-width: 800px; margin: 1.5rem auto; font-size: 1.1rem; line-height: 1.8;">
+                    Coders are entirely unaware of their impending doom. A separate, detached overseer thread constantly loops over the array of coders, inspecting their locked timestamps. If 
+                    <code>(current_time - last_compile_start) >= time_to_burnout</code>, it immediately flags the simulation as stopped.
+                </p>
+                <div class="latency-badge">
+                    Latency Requirement: &le; 10 ms
+                </div>
+                <p style="margin-top: 1.5rem; font-size: 0.9rem; opacity: 0.9;">
+                    The monitor must acquire the print mutex and announce the burnout without delay, broadcasting to all other condition variables to halt execution gracefully without deadlocks.
+                </p>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        // Light / Dark Mode Toggle Logic
+        const toggleBtn = document.getElementById('theme-toggle');
+        const root = document.documentElement;
+
+        toggleBtn.addEventListener('click', () => {
+            const currentTheme = root.getAttribute('data-theme');
+            let newTheme;
+            
+            if (currentTheme === 'dark') {
+                newTheme = 'light';
+                toggleBtn.textContent = '🌙 Dark Mode';
+            } else {
+                newTheme = 'dark';
+                toggleBtn.textContent = '☀️ Light Mode';
+            }
+            
+            root.setAttribute('data-theme', newTheme);
+        });
+    </script>
+</body>
+</html>
