@@ -6,7 +6,7 @@
 /*   By: valmoral <valmoral@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/06 17:25:49 by valmoral          #+#    #+#             */
-/*   Updated: 2026/11/06 17:25:50 by valmoral         ###   ########.fr       */
+/*   Updated: 2026/11/06 17:31:12 by valmoral         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -17,7 +17,7 @@ static void	wake_up_all(t_data *data)
 	int	i;
 
 	i = 0;
-	while (i < data->params->number_of_coders)
+	while (i < data->params.number_of_coders)
 	{
 		pthread_mutex_lock(&data->dongles[i].mutex);
 		pthread_cond_broadcast(&data->dongles[i].cond);
@@ -34,7 +34,7 @@ static void	trigger_burnout(t_data *data, int i)
 	{
 		data->stop_flag = 1;
 		printf("%ld %d burned out\n", 
-			get_time() - data->params->start_time, data->coders[i].id);
+			get_time() - data->params.start_time, data->coders[i].id);
 	}
 	pthread_mutex_unlock(&data->stop_mutex);
 	pthread_mutex_unlock(&data->print_mutex);
@@ -60,12 +60,12 @@ void	*monitor_routine(void *arg)
 	{
 		finished = 0;
 		i = 0;
-		while (i < data->params->number_of_coders)
+		while (i < data->params.number_of_coders)
 		{
 			pthread_mutex_lock(&data->coders[i].mutex);
-			if (data->coders[i].compile_counter >= data->params->number_of_compiles_required)
+			if (data->coders[i].compile_counter >= data->params.number_of_compiles_required)
 				finished++;
-			if (get_time() - data->coders[i].last_compile_start >= data->params->time_to_burnout)
+			if (get_time() - data->coders[i].last_compile_start >= data->params.time_to_burnout)
 			{
 				pthread_mutex_unlock(&data->coders[i].mutex);
 				trigger_burnout(data, i);
