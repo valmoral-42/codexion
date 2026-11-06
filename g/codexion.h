@@ -3,10 +3,10 @@
 /*                                                        :::      ::::::::   */
 /*   codexion.h                                         :+:      :+:    :+:   */
 /*                                                    +:+ +:+         +:+     */
-/*   By: jcamarer <jcamarer@student.42urduliz.co    +#+  +:+       +#+        */
+/*   By: valmoral <valmoral@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
-/*   Created: 2026/09/07 13:14:38 by jcamarer          #+#    #+#             */
-/*   Updated: 2026/09/15 12:59:36 by jcamarer         ###   ########.fr       */
+/*   Created: 2026/11/06 17:16:54 by valmoral          #+#    #+#             */
+/*   Updated: 2026/11/06 17:16:58 by valmoral         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -20,27 +20,17 @@
 # include <sys/time.h>
 # include <unistd.h>
 
-typedef enum e_coder_status
-{
-	STATUS_COMPILING,
-	STATUS_DEBUGGING,
-	STATUS_REFACTORING,
-	STATUS_WAITING,
-	STATUS_BURNED,
-}	t_coder_status;
-
-typedef enum e_dongle_status
-{
-	STATUS_AVAILABLE,
-	STATUS_USING,
-	STATUS_COOLDOWN,
-}	t_dongle_status;
-
 typedef enum e_scheduler
 {
 	FIFO,
 	EDF,
 }	t_scheduler;
+
+typedef enum e_dongle_status
+{
+	STATUS_AVAILABLE,
+	STATUS_USING,
+}	t_dongle_status;
 
 typedef struct s_params
 {
@@ -81,7 +71,6 @@ typedef struct s_dongle
 typedef struct s_coder
 {
 	int				id;
-	t_coder_status	status;
 	t_params		*params;
 	t_dongle		*left_dongle;
 	t_dongle		*right_dongle;
@@ -103,23 +92,25 @@ typedef struct s_data
 	pthread_mutex_t	stop_mutex;
 }	t_data;
 
-int			validate_args(char **argv);
-int			parse_params(t_params *params, char **argv);
-int			check_params(t_params *params);
-int			init_dongles(t_data *data);
-int			init_coders(t_data *data);
-int			check_compiles(t_coder *coder);
+// utils.c
 long		get_time(void);
-void		do_compiling(t_coder *coder);
-void		do_debugging(t_coder *coder);
-void		do_refactoring(t_coder *coder);
-void		*coder_routine(void *arg);
-int			check_stop(t_coder *coder);
-void		*monitor_routine(void *arg);
-void		print_status(t_coder *coder, char *status);
-void		heap_insert(t_heap *heap, t_request request);
 void		ft_usleep(long time_in_ms);
-long		get_last_compile(t_coder *coder);
-t_request	heap_extract(t_heap *heap);
+int			check_stop(t_coder *coder);
+void		print_status(t_coder *coder, char *status);
+
+// scheduler.c
+int			cmp_request(t_request a, t_request b, t_scheduler type);
+void		heap_insert(t_heap *heap, t_request req, t_scheduler type);
+t_request	heap_extract(t_heap *heap, t_scheduler type);
+
+// dongle_manager.c
+int			take_dongles(t_coder *coder);
+void		return_dongles(t_coder *coder);
+
+// simulation.c
+void		*coder_routine(void *arg);
+
+// monitor.c
+void		*monitor_routine(void *arg);
 
 #endif

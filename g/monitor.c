@@ -1,0 +1,72 @@
+#include "codexion.h"
+
+static void	wake_up_all(t_data *data)
+{
+	int	i;
+
+	i = 0;
+	while (i < data->params->number_of_coders)
+	{
+		pthread_mutex_lock(&data->dongles[i].mutex);
+		pthread_cond_broadcast(&data->dongles[i].cond);
+		pthread_mutex_unlock(&data->dongles[i].mutex);
+		i++;
+	}
+}
+
+static void	trigger_burnout(t_data *data, int i)
+{
+	pthread_mutex_lock(&data->print_mutex);
+	pthread_mutex_lock(&data->stop_mutex);
+	if (data->stop_flag == 0)
+	{
+		data->stop_flag = 1;
+		printf("%ld %d burned out\n", 
+			get_time() - data->params->start_time, data->coders[i].id);
+	}
+	pthread_mutex_unlock(&data->stop_mutex);
+	pthread_mutex_unlock(&data->print_mutex);
+	wake_up_all(data);
+}
+
+static void	trigger_completion(t_data *data)
+{
+	pthread_mutex_lock(&data->stop_mutex);
+	data->stop_flag = 1;
+	pthread_mutex_unlock(&data->stop_mutex);
+	wake_up_all(data);
+}
+
+void	*monitor_routine(void *arg)
+{
+	t_data	*data;
+	int		finished;
+	int		i;
+
+	data = (t_data *)arg;
+	while (1)
+	{
+		finished = 0;
+		i = 0;
+		while (i < data->params->number_of_coders)
+		{
+			pthread_mutex_lock(&data->coders[i].mutex);
+			if (data->coders[i].compile_counter >= data->params->number_of_compiles_required)
+				finished++;
+			if (get_time() - data->coders[i].last_compile_start >= data->params->time_to_burnout)
+			{
+				pthread_mutex_unlock(&data->coders[i].mutex);
+				trigger_burnout(data, i);
+				return (NULL);
+			}
+			pthread_mutex_unlock(&data->coders[i].mutex);
+			i++;
+		}
+		if (finished == data->params.number_of_coders)
+		{
+			trigger_completion(data);
+			return (NULL);
+		}
+		usleep(1000);
+	}
+}
