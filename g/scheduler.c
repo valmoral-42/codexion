@@ -6,7 +6,7 @@
 /*   By: valmoral <valmoral@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/06 17:25:56 by valmoral          #+#    #+#             */
-/*   Updated: 2026/11/06 17:25:57 by valmoral         ###   ########.fr       */
+/*   Updated: 2026/11/09 15:49:44 by valmoral         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -19,9 +19,6 @@ int	cmp_request(t_request a, t_request b, t_scheduler type)
 	
 	if (a.priority != b.priority)
 		return (a.priority < b.priority);
-		
-	// LIVE TEST MODIFICATION: Tie-breaker for EDF
-	// "prefer higher coder_id on equal deadlines"
 	return (a.coder_id > b.coder_id); 
 }
 
