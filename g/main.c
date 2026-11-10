@@ -6,7 +6,7 @@
 /*   By: valmoral <valmoral@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/06 17:25:41 by valmoral          #+#    #+#             */
-/*   Updated: 2026/11/06 17:33:17 by valmoral         ###   ########.fr       */
+/*   Updated: 2026/11/09 17:07:07 by valmoral         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -27,9 +27,10 @@ static int	parse_params(t_params *p, char **argv)
 		p->scheduler = FIFO;
 	else
 		return (1);
-	if (p->number_of_coders <= 0 || p->time_to_burnout <= 0 || p->time_to_compile <= 0 
-		|| p->time_to_debug <= 0 || p->time_to_refactor <= 0 
-		|| p->number_of_compiles_required <= 0 || p->dongle_cooldown < 0)
+	if (p->number_of_coders <= 0 || p->time_to_burnout <= 0
+		|| p->time_to_compile <= 0 || p->time_to_debug <= 0
+		|| p->time_to_refactor <= 0 || p->dongle_cooldown < 0
+		|| p->number_of_compiles_required <= 0)
 		return (1);
 	return (0);
 }
@@ -53,14 +54,15 @@ static int	init_data(t_data *data)
 		data->dongles[i].last_release_time = 0;
 		data->dongles[i].heap.max_size = data->params.number_of_coders;
 		data->dongles[i].heap.size = 0;
-		data->dongles[i].heap.requests = malloc(data->params.number_of_coders * sizeof(t_request));
+		data->dongles[i].heap.requests = malloc(
+				data->params.number_of_coders * sizeof(t_request));
 		pthread_mutex_init(&data->dongles[i].mutex, NULL);
 		pthread_cond_init(&data->dongles[i].cond, NULL);
-		
 		data->coders[i].id = i + 1;
 		data->coders[i].params = &data->params;
 		data->coders[i].left_dongle = &data->dongles[i];
-		data->coders[i].right_dongle = &data->dongles[(i + 1) % data->params.number_of_coders];
+		data->coders[i].right_dongle = &data->dongles[
+			(i + 1) % data->params.number_of_coders];
 		data->coders[i].compile_counter = 0;
 		data->coders[i].print_mutex = &data->print_mutex;
 		data->coders[i].stop_flag = &data->stop_flag;
@@ -96,9 +98,15 @@ int	main(int argc, char **argv)
 	pthread_t	*threads;
 	int			i;
 
-	if (argc != 9 || parse_params(&data.params, argv) == 1 || init_data(&data) == 1)
+	if (argc != 9 || parse_params(&data.params, argv) == 1
+		|| init_data(&data) == 1)
 	{
-		printf("Error: Invalid arguments or initialization failed.\n");
+		if (argc != 9)
+			printf("Error: 9 arguments needed.\n");
+		if (parse_params(&data.params, argv) == 1)
+			printf("Error: Invalid arguments.\n");
+		if (init_data(&data) == 1)
+			printf("Error: Initialization failed.\n");
 		return (1);
 	}
 	threads = malloc(data.params.number_of_coders * sizeof(pthread_t));
@@ -112,7 +120,8 @@ int	main(int argc, char **argv)
 		return (1);
 	i = -1;
 	while (++i < data.params.number_of_coders)
-		if (pthread_create(&threads[i], NULL, coder_routine, &data.coders[i]) != 0)
+		if (pthread_create(&threads[i],
+				NULL, coder_routine, &data.coders[i]) != 0)
 			return (1);
 	pthread_join(monitor, NULL);
 	i = -1;
