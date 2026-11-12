@@ -6,7 +6,7 @@
 /*   By: valmoral <valmoral@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/06 17:25:56 by valmoral          #+#    #+#             */
-/*   Updated: 2026/11/09 15:49:44 by valmoral         ###   ########.fr       */
+/*   Updated: 2026/11/12 16:52:39 by valmoral         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -16,10 +16,9 @@ int	cmp_request(t_request a, t_request b, t_scheduler type)
 {
 	if (type == FIFO)
 		return (a.priority < b.priority);
-	
 	if (a.priority != b.priority)
 		return (a.priority < b.priority);
-	return (a.coder_id > b.coder_id); 
+	return (a.coder_id > b.coder_id);
 }
 
 void	heap_insert(t_heap *heap, t_request req, t_scheduler type)
@@ -61,7 +60,7 @@ t_request	heap_extract(t_heap *heap, t_scheduler type)
 	{
 		smallest = 2 * curr + 1;
 		if (smallest + 1 < heap->size && cmp_request(
-			heap->requests[smallest + 1], heap->requests[smallest], type))
+				heap->requests[smallest + 1], heap->requests[smallest], type))
 			smallest++;
 		if (cmp_request(heap->requests[smallest], heap->requests[curr], type))
 		{

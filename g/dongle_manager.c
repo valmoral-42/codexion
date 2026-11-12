@@ -6,7 +6,7 @@
 /*   By: valmoral <valmoral@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/06 17:25:30 by valmoral          #+#    #+#             */
-/*   Updated: 2026/11/09 17:30:53 by valmoral         ###   ########.fr       */
+/*   Updated: 2026/11/12 16:54:45 by valmoral         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -23,7 +23,8 @@ static void	request_dongle(t_coder *coder, t_dongle *dongle)
 	else
 	{
 		pthread_mutex_lock(&coder->mutex);
-		req.priority = coder->last_compile_start + coder->params->time_to_burnout;
+		req.priority = (coder->last_compile_start
+				+ coder->params->time_to_burnout);
 		pthread_mutex_unlock(&coder->mutex);
 	}
 	heap_insert(&dongle->heap, req, coder->params->scheduler);
@@ -32,7 +33,8 @@ static void	request_dongle(t_coder *coder, t_dongle *dongle)
 		if (dongle->status == STATUS_AVAILABLE
 			&& dongle->heap.requests[0].coder_id == coder->id)
 		{
-			if (get_time() >= dongle->last_release_time + coder->params->dongle_cooldown)
+			if (get_time() >= (dongle->last_release_time
+					+ coder->params->dongle_cooldown))
 				break ;
 			pthread_mutex_unlock(&dongle->mutex);
 			usleep(500);

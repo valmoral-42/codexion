@@ -10,7 +10,7 @@
     --medium-purple: #a995cc;
     --light-purple: #dbd5e6;
     --dark-teal: #3ea3a3;
-    --light-teal: #a3d4d4;
+    --light-teal: #82c0c0;
     --bg-color: #d1c7e5;
     --text-color: var(--dark-purple);
     --card-bg: #dbd5e6;
@@ -621,7 +621,7 @@ utils.c           -> Microsecond timing, precise polling sleep, and serialized l
                     <p style="margin-top: 0.5rem; margin-bottom: 1rem;">
                         Before any threads are spawned, the main process establishes the entire runtime environment. 
                         It validates command-line parameters (ensuring strict positive numbers and valid scheduling flags), 
-                        initializes global mutexes (`print_mutex`, `stop_mutex`), and allocates dynamic arrays for <code>t_dongle</code> 
+                        initializes global mutexes (<code>print_mutex</code>, <code>stop_mutex</code>), and allocates dynamic arrays for <code>t_dongle</code> 
                         and <code>t_coder</code> structs on the heap.
                     </p>
                     <p style="opacity: 0.8; font-size: 0.95rem;">
@@ -632,11 +632,11 @@ utils.c           -> Microsecond timing, precise polling sleep, and serialized l
                 </div>
 
                 <div class="card" style="grid-column: 1 / -1;">
-                    <h3>Phase 2: Thread Spawning & Staggered Start (`main.c` & `simulation.c`)</h3>
+                    <h3>Phase 2: Thread Spawning & Staggered Start (main.c & simulation.c)</h3>
                     <p style="margin-top: 0.5rem; margin-bottom: 1rem;">
-                        The program records the exact baseline timestamp (`start_time`) via <code>gettimeofday</code>. 
-                        It then spawns the dedicated <strong>Monitor Thread</strong> (`monitor_routine`) followed by 
-                        $N$ individual <strong>Coder Worker Threads</strong> (`coder_routine`) using <code>pthread_create</code>.
+                        The program records the exact baseline timestamp <code>start_time</code> via <code>gettimeofday</code>. 
+                        It then spawns the dedicated <strong>Monitor Thread</strong> <code>monitor_routine</code> followed by 
+                        N individual <strong>Coder Worker Threads</strong> <code>coder_routine</code> using <code>pthread_create</code>.
                     </p>
                     <p style="opacity: 0.8; font-size: 0.95rem;">
                         <strong>Contention Mitigation:</strong> Odd-numbered coders execute a tiny <code>usleep(1000)</code> pause 
@@ -675,14 +675,14 @@ utils.c           -> Microsecond timing, precise polling sleep, and serialized l
                 <div class="card" style="grid-column: 1 / -1;">
                     <h3>Phase 5: The Monitor Overseer & Burnout Detection (`monitor.c`)</h3>
                     <p style="margin-top: 0.5rem; margin-bottom: 1rem;">
-                        Running concurrently on its own thread, the Monitor loops every 1 millisecond (`usleep(1000)`). 
+                        Running concurrently on its own thread, the Monitor loops every 1 millisecond (<code>usleep(1000)</code>). 
                         It locks each coder's personal mutex briefly to inspect their <code>last_compile_start</code> timestamp 
                         and compile progress.
                     </p>
                     <p style="opacity: 0.8; font-size: 0.95rem;">
                         <strong>Latency Enforcement:</strong> If <code>(current_time - last_compile_start) >= time_to_burnout</code>, 
                         the monitor immediately triggers <code>trigger_burnout()</code>. It grabs the print lock, sets <code>stop_flag = 1</code>, 
-                        prints the burnout message within the strict $\le 10$ ms latency window, and invokes <code>wake_up_all()</code>.
+                        prints the burnout message within the strict 10ms latency window, and invokes <code>wake_up_all()</code>.
                     </p>
                 </div>
 
@@ -690,7 +690,7 @@ utils.c           -> Microsecond timing, precise polling sleep, and serialized l
                     <h3>Phase 6: Broadcast Shutdown & Clean Exit (`main.c` & `monitor.c`)</h3>
                     <p style="margin-top: 0.5rem; margin-bottom: 1rem;">
                         When simulation termination occurs (either via burnout or completion of all required compiles), 
-                        <code>wake_up_all()</code> broadcasts condition signals across **every single dongle condition variable**.
+                        <code>wake_up_all()</code> broadcasts condition signals across <strong>every single dongle condition variable.</strong>
                     </p>
                     <p style="opacity: 0.8; font-size: 0.95rem;">
                         Coders blocked in waiting rooms instantly wake up, evaluate <code>check_stop() == 1</code>, safely unlock 
