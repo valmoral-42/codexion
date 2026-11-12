@@ -6,7 +6,7 @@
 /*   By: valmoral <valmoral@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/06 17:26:01 by valmoral          #+#    #+#             */
-/*   Updated: 2026/11/06 17:33:07 by valmoral         ###   ########.fr       */
+/*   Updated: 2026/11/12 17:11:06 by valmoral         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -22,14 +22,10 @@ static void	do_compiling(t_coder *coder)
 	ft_usleep(coder->params->time_to_compile);
 }
 
-static void	do_debugging(t_coder *coder)
+static void	do_post_compile(t_coder *coder)
 {
 	print_status(coder, "is debugging");
 	ft_usleep(coder->params->time_to_debug);
-}
-
-static void	do_refactoring(t_coder *coder)
-{
 	print_status(coder, "is refactoring");
 	ft_usleep(coder->params->time_to_refactor);
 }
@@ -68,8 +64,31 @@ void	*coder_routine(void *arg)
 		return_dongles(coder);
 		if (check_stop(coder) == 1)
 			break ;
-		do_debugging(coder);
-		do_refactoring(coder);
+		do_post_compile(coder);
 	}
 	return (NULL);
+}
+
+void	run_simulation(t_data *data)
+{
+	pthread_t	mon;
+	pthread_t	*th;
+	int			i;
+
+	th = malloc(data->params.number_of_coders * sizeof(pthread_t));
+	if (!th)
+		return ;
+	data->params.start_time = get_time();
+	i = -1;
+	while (++i < data->params.number_of_coders)
+		data->coders[i].last_compile_start = data->params.start_time;
+	pthread_create(&mon, NULL, monitor_routine, data);
+	i = -1;
+	while (++i < data->params.number_of_coders)
+		pthread_create(&th[i], NULL, coder_routine, &data->coders[i]);
+	pthread_join(mon, NULL);
+	i = -1;
+	while (++i < data->params.number_of_coders)
+		pthread_join(th[i], NULL);
+	free(th);
 }

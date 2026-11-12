@@ -6,7 +6,7 @@
 /*   By: valmoral <valmoral@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/06 17:16:54 by valmoral          #+#    #+#             */
-/*   Updated: 2026/11/06 17:16:58 by valmoral         ###   ########.fr       */
+/*   Updated: 2026/11/12 17:10:23 by valmoral         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -92,25 +92,18 @@ typedef struct s_data
 	pthread_mutex_t	stop_mutex;
 }	t_data;
 
-// utils.c
 long		get_time(void);
 void		ft_usleep(long time_in_ms);
 int			check_stop(t_coder *coder);
 void		print_status(t_coder *coder, char *status);
-
-// scheduler.c
+void		clean_data(t_data *data);
 int			cmp_request(t_request a, t_request b, t_scheduler type);
 void		heap_insert(t_heap *heap, t_request req, t_scheduler type);
 t_request	heap_extract(t_heap *heap, t_scheduler type);
-
-// dongle_manager.c
 int			take_dongles(t_coder *coder);
 void		return_dongles(t_coder *coder);
-
-// simulation.c
 void		*coder_routine(void *arg);
-
-// monitor.c
+void		run_simulation(t_data *data);
 void		*monitor_routine(void *arg);
 
 #endif

@@ -6,7 +6,7 @@
 /*   By: valmoral <valmoral@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/06 17:25:56 by valmoral          #+#    #+#             */
-/*   Updated: 2026/11/12 16:52:39 by valmoral         ###   ########.fr       */
+/*   Updated: 2026/11/12 17:12:02 by valmoral         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -53,8 +53,7 @@ t_request	heap_extract(t_heap *heap, t_scheduler type)
 	int			smallest;
 
 	extracted = heap->requests[0];
-	heap->size--;
-	heap->requests[0] = heap->requests[heap->size];
+	heap->requests[0] = heap->requests[--heap->size];
 	curr = 0;
 	while (2 * curr + 1 < heap->size)
 	{
