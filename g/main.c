@@ -6,7 +6,7 @@
 /*   By: valmoral <valmoral@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/06 17:25:41 by valmoral          #+#    #+#             */
-/*   Updated: 2026/11/12 18:22:01 by valmoral         ###   ########.fr       */
+/*   Updated: 2026/11/17 19:05:19 by valmoral         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -38,7 +38,7 @@ static int	validate_params(t_params *p)
 
 static int	parse_params(t_params *p, char **argv)
 {
-	int temp;
+	int	temp;
 
 	temp = 0;
 	p->number_of_coders = atoi(argv[1]);
@@ -108,8 +108,8 @@ int	main(int argc, char **argv)
 	if (argc != 9)
 	{
 		printf("Error: 9 arguments needed!\n");
-		if (argv[1] && (!(strcmp(argv[1], "usage"))
-		|| !(strcmp(argv[1], "help")) || !(strcmp(argv[1], "wtf"))))
+		if (argv[1] && (!(strcmp(argv[1], "usage")) || !(strcmp(argv[1], "-h"))
+				|| !(strcmp(argv[1], "help")) || !(strcmp(argv[1], "wtf"))))
 			printf("Usage: ./codexion [number_of_coders] [time_to_burnout] "
 				"[time_to_compile] [time_to_debug] [time_to_refactor] "
 				"[number_of_compiles] [dongle_cooldown] [scheduler]\n");
