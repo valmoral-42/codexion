@@ -1,1 +1,1 @@
-https://valmoral-42.github.io/codexion/
+valmoral-42.github.io/codexion/
