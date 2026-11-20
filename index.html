@@ -277,7 +277,7 @@ section {
     display: inline-block;
     background-color: var(--accent-color);
     color: var(--dark-purple);
-    padding: 0.5https://valmoral-42.github.io/codexion/rem 1rem;
+    padding: 0.5rem 1rem;
     border-radius: 30px;
     font-weight: 900;
     font-size: 1.2rem;
@@ -485,6 +485,66 @@ ul.flow-list li::before {
     color: var(--accent-color);
     font-weight: bold;
 }
+
+/* Scoped list styling strictly for Concepts tab */
+#concepts-tab .concepts-panel {
+    background-color: var(--card-bg);
+    color: var(--card-text);
+    padding: 2rem 2.5rem;
+    border-radius: 16px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+    border-top: 5px solid var(--accent-color);
+}
+
+#concepts-tab .include-banner {
+    display: inline-block;
+    background-color: #1a083a;
+    color: var(--light-teal);
+    font-family: 'Courier New', Courier, monospace;
+    font-size: 0.9rem;
+    font-weight: bold;
+    padding: 0.35rem 0.9rem;
+    border-radius: 8px;
+    margin-bottom: 1.5rem;
+}
+
+#concepts-tab .fn-list {
+    list-style: none;
+    padding-left: 0;
+}
+
+#concepts-tab .fn-item {
+    margin-bottom: 1.75rem;
+    padding-bottom: 1.5rem;
+    border-bottom: 1px solid rgba(26, 8, 58, 0.18);
+}
+
+#concepts-tab .fn-item:last-child {
+    margin-bottom: 0;
+    padding-bottom: 0;
+    border-bottom: none;
+}
+
+#concepts-tab .fn-title {
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: #1a083a;
+    margin-bottom: 0.6rem;
+}
+
+#concepts-tab .fn-sublist {
+    list-style-type: disc;
+    margin-left: 1.6rem;
+}
+
+#concepts-tab .fn-sublist li {
+    margin-bottom: 0.45rem;
+    font-size: 0.97rem;
+}
+
+#concepts-tab .fn-sublist li:last-child {
+    margin-bottom: 0;
+}
 </style>
 </head>
 <body id="top">
@@ -507,6 +567,7 @@ ul.flow-list li::before {
         <button class="tab-btn active" onclick="switchTab(event, 'visual-tab')">Visual Overview</button>
         <button class="tab-btn" onclick="switchTab(event, 'tech-tab')">Project flow</button>
         <button class="tab-btn" onclick="switchTab(event, 'walkthrough-tab')">Code Walkthrough</button>
+        <button class="tab-btn" onclick="switchTab(event, 'concepts-tab')">Concepts</button>
     </div>
 
     <!-- TAB 1: VISUAL OVERVIEW -->
@@ -1829,6 +1890,165 @@ static int  parse_params(t_params *p, char **argv)
                 </div>
             </div>
 
+        </section>
+    </div>
+
+    <!-- TAB 4: CONCEPTS & SYSTEM PRIMITIVES -->
+    <div id="concepts-tab" class="tab-content">
+        <section>
+            <h2 class="section-header">1. Thread Management</h2>
+            <div class="concepts-panel">
+                <div class="include-banner">#include &lt;pthread.h&gt;</div>
+                <ul class="fn-list">
+                    <li class="fn-item">
+                        <div class="fn-title"><code>pthread_create</code></div>
+                        <ul class="fn-sublist">
+                            <li><strong>General:</strong> Spawns a new concurrent thread of execution within the calling process, starting at a specified function with a single <code>void *</code> argument.</li>
+                            <li><strong>In Codexion:</strong> Used in <code>run_simulation</code> (<code>simulation.c</code>) to spawn the background <code>monitor_routine</code> thread (passing <code>data</code>) and <code>N</code> worker <code>coder_routine</code> threads (passing <code>&amp;data-&gt;coders[i]</code>). Stores thread IDs in <code>pthread_t mon</code> and <code>pthread_t *th</code>.</li>
+                            <li><strong>Why it matters:</strong> Enables parallel execution so coders and the monitor run concurrently.</li>
+                        </ul>
+                    </li>
+                    <li class="fn-item">
+                        <div class="fn-title"><code>pthread_join</code></div>
+                        <ul class="fn-sublist">
+                            <li><strong>General:</strong> Blocks the calling thread until the target thread terminates, reclaiming its system resources.</li>
+                            <li><strong>In Codexion:</strong> Used in <code>run_simulation</code> (<code>simulation.c</code>) to force the main thread to wait for <code>mon</code> and every <code>th[i]</code> to finish before freeing <code>th</code> and calling <code>clean_data</code>.</li>
+                            <li><strong>Why it matters:</strong> Prevents premature program termination and thread resource leaks.</li>
+                        </ul>
+                    </li>
+                </ul>
+            </div>
+        </section>
+
+        <section>
+            <h2 class="section-header">2. Mutex Synchronization</h2>
+            <div class="concepts-panel">
+                <div class="include-banner">#include &lt;pthread.h&gt;</div>
+                <ul class="fn-list">
+                    <li class="fn-item">
+                        <div class="fn-title"><code>pthread_mutex_init</code></div>
+                        <ul class="fn-sublist">
+                            <li><strong>General:</strong> Initializes a <code>pthread_mutex_t</code> lock with default (<code>NULL</code>) or custom attributes.</li>
+                            <li><strong>In Codexion:</strong> Called in <code>init_data</code> and <code>init_node</code> (<code>main.c</code>) to prepare <code>data-&gt;print_mutex</code>, <code>data-&gt;stop_mutex</code>, each <code>data-&gt;dongles[i].mutex</code>, and each <code>data-&gt;coders[i].mutex</code>.</li>
+                            <li><strong>Why it matters:</strong> A mutex cannot be safely locked or unlocked until initialized.</li>
+                        </ul>
+                    </li>
+                    <li class="fn-item">
+                        <div class="fn-title"><code>pthread_mutex_lock</code></div>
+                        <ul class="fn-sublist">
+                            <li><strong>General:</strong> Acquires ownership of a mutex; if another thread already holds it, the calling thread blocks until it is released.</li>
+                            <li><strong>In Codexion:</strong> Protects shared critical sections across all modules—dongle state/heaps (<code>d-&gt;mutex</code>), coder timestamps/counters (<code>coder-&gt;mutex</code>), terminal output (<code>print_mutex</code>), and the shutdown flag (<code>stop_mutex</code>).</li>
+                            <li><strong>Why it matters:</strong> Prevents data races, interleaved log lines, and simultaneous grabbing of the same dongle.</li>
+                        </ul>
+                    </li>
+                    <li class="fn-item">
+                        <div class="fn-title"><code>pthread_mutex_unlock</code></div>
+                        <ul class="fn-sublist">
+                            <li><strong>General:</strong> Releases ownership of a held mutex so other waiting threads can acquire it.</li>
+                            <li><strong>In Codexion:</strong> Paired after every critical read/write across <code>simulation.c</code>, <code>dongle_manager.c</code>, <code>monitor.c</code>, and <code>utils.c</code>.</li>
+                            <li><strong>Why it matters:</strong> Failing to unlock causes immediate deadlocks.</li>
+                        </ul>
+                    </li>
+                    <li class="fn-item">
+                        <div class="fn-title"><code>pthread_mutex_destroy</code></div>
+                        <ul class="fn-sublist">
+                            <li><strong>General:</strong> Destroys an unlocked mutex and frees any internal OS resources associated with it.</li>
+                            <li><strong>In Codexion:</strong> Called in <code>clean_data</code> (<code>utils.c</code>) after all threads have joined to tear down <code>coders[i].mutex</code>, <code>dongles[i].mutex</code>, <code>print_mutex</code>, and <code>stop_mutex</code>.</li>
+                            <li><strong>Why it matters:</strong> Ensures clean teardown with zero resource leaks.</li>
+                        </ul>
+                    </li>
+                </ul>
+            </div>
+        </section>
+
+        <section>
+            <h2 class="section-header">3. Condition Variables</h2>
+            <div class="concepts-panel">
+                <div class="include-banner">#include &lt;pthread.h&gt;</div>
+                <ul class="fn-list">
+                    <li class="fn-item">
+                        <div class="fn-title"><code>pthread_cond_init</code></div>
+                        <ul class="fn-sublist">
+                            <li><strong>General:</strong> Initializes a <code>pthread_cond_t</code> condition variable.</li>
+                            <li><strong>In Codexion:</strong> Called in <code>init_node</code> (<code>main.c</code>) for each <code>data-&gt;dongles[i].cond</code>.</li>
+                            <li><strong>Why it matters:</strong> Sets up the sleep/wake queue for coders waiting on a busy dongle.</li>
+                        </ul>
+                    </li>
+                    <li class="fn-item">
+                        <div class="fn-title"><code>pthread_cond_wait</code></div>
+                        <ul class="fn-sublist">
+                            <li><strong>General:</strong> Atomically unlocks the passed mutex and puts the calling thread to sleep until the condition variable is signaled; automatically re-locks the mutex upon waking.</li>
+                            <li><strong>In Codexion:</strong> Used in <code>request_dongle</code> (<code>dongle_manager.c</code>) with <code>&amp;d-&gt;cond</code> and <code>&amp;d-&gt;mutex</code> when a dongle is <code>STATUS_USING</code> or the coder isn't at <code>d-&gt;heap.requests[0]</code>.</li>
+                            <li><strong>Why it matters:</strong> Eliminates CPU-burning busy-wait loops while waiting for a dongle.</li>
+                        </ul>
+                    </li>
+                    <li class="fn-item">
+                        <div class="fn-title"><code>pthread_cond_timedwait</code></div>
+                        <ul class="fn-sublist">
+                            <li><strong>General:</strong> Behaves like <code>pthread_cond_wait</code>, but automatically wakes up and returns <code>ETIMEDOUT</code> if an absolute <code>struct timespec</code> deadline passes without a signal.</li>
+                            <li><strong>In Codexion:</strong> Authorized by the subject as an optional alternative to your <code>usleep(500)</code> loop in <code>request_dongle</code> (<code>dongle_manager.c</code>) to sleep until <code>last_release_time + dongle_cooldown</code> expires.</li>
+                            <li><strong>Why it matters:</strong> Allows exact kernel-timed sleep during cooldowns while remaining interruptible by <code>broadcast</code>.</li>
+                        </ul>
+                    </li>
+                    <li class="fn-item">
+                        <div class="fn-title"><code>pthread_cond_signal</code></div>
+                        <ul class="fn-sublist">
+                            <li><strong>General:</strong> Wakes up a single arbitrary thread waiting on a condition variable.</li>
+                            <li><strong>In Codexion:</strong> Not used in your implementation (and intentionally avoided).</li>
+                            <li><strong>Why it matters:</strong> Because OS thread wake order doesn't match your custom FIFO/EDF min-heap order, waking only one random thread could wake a lower-priority coder while the #1 coder stays asleep.</li>
+                        </ul>
+                    </li>
+                    <li class="fn-item">
+                        <div class="fn-title"><code>pthread_cond_broadcast</code></div>
+                        <ul class="fn-sublist">
+                            <li><strong>General:</strong> Wakes up <strong>all</strong> threads currently sleeping on a condition variable.</li>
+                            <li><strong>In Codexion:</strong> Used in <code>release_dongle</code> (<code>dongle_manager.c</code>) when a dongle becomes free, and in <code>wake_up_all</code> (<code>monitor.c</code>) when the simulation stops.</li>
+                            <li><strong>Why it matters:</strong> Lets every queued coder re-check if they are at <code>requests[0]</code> (or if <code>stop_flag == 1</code>), preventing missed wakeups and shutdown deadlocks.</li>
+                        </ul>
+                    </li>
+                    <li class="fn-item">
+                        <div class="fn-title"><code>pthread_cond_destroy</code></div>
+                        <ul class="fn-sublist">
+                            <li><strong>General:</strong> Destroys a condition variable once no threads are waiting on it.</li>
+                            <li><strong>In Codexion:</strong> Called in <code>clean_data</code> (<code>utils.c</code>) for every <code>data-&gt;dongles[i].cond</code>.</li>
+                            <li><strong>Why it matters:</strong> Cleans up synchronization primitives before <code>free(data-&gt;dongles)</code>.</li>
+                        </ul>
+                    </li>
+                </ul>
+            </div>
+        </section>
+
+        <section>
+            <h2 class="section-header">4. Time &amp; Sleeping</h2>
+            <div class="concepts-panel">
+                <div class="include-banner">#include &lt;sys/time.h&gt; &nbsp;|&nbsp; #include &lt;time.h&gt; &nbsp;|&nbsp; #include &lt;unistd.h&gt;</div>
+                <ul class="fn-list">
+                    <li class="fn-item">
+                        <div class="fn-title"><code>gettimeofday</code> (<code>&lt;sys/time.h&gt;</code>)</div>
+                        <ul class="fn-sublist">
+                            <li><strong>General:</strong> Populates a <code>struct timeval</code> (<code>tv_sec</code> and <code>tv_usec</code>) with the current wall-clock time since the Unix Epoch.</li>
+                            <li><strong>In Codexion:</strong> Used in <code>get_time</code> (<code>utils.c</code>) to convert system time into milliseconds <code>(tv.tv_sec * 1000) + (tv.tv_usec / 1000)</code> for <code>start_time</code>, burnout checks, FIFO timestamps, and cooldowns.</li>
+                            <li><strong>Why it matters:</strong> Provides the millisecond clock driving the entire simulation and explicitly recommended by the subject.</li>
+                        </ul>
+                    </li>
+                    <li class="fn-item">
+                        <div class="fn-title"><code>clock_gettime</code> (<code>&lt;time.h&gt;</code>)</div>
+                        <ul class="fn-sublist">
+                            <li><strong>General:</strong> High-resolution nanosecond clock (<code>struct timespec</code>) supporting monotonic (<code>CLOCK_MONOTONIC</code>) or real-time (<code>CLOCK_REALTIME</code>) clocks.</li>
+                            <li><strong>In Codexion:</strong> Authorized by the subject (unused since you use <code>gettimeofday</code>, which the subject recommends for simplicity).</li>
+                            <li><strong>Why it matters:</strong> Primarily used if building an absolute <code>struct timespec</code> for <code>pthread_cond_timedwait</code>.</li>
+                        </ul>
+                    </li>
+                    <li class="fn-item">
+                        <div class="fn-title"><code>usleep</code> (<code>&lt;unistd.h&gt;</code>)</div>
+                        <ul class="fn-sublist">
+                            <li><strong>General:</strong> Suspends execution of the calling thread for at least the given number of microseconds (<code>1 ms = 1000 &mu;s</code>).</li>
+                            <li><strong>In Codexion:</strong> Used in <code>ft_usleep</code> (<code>usleep(100)</code> polling chunks), <code>monitor_routine</code> (<code>usleep(1000)</code> 1 ms watchdog interval), <code>coder_routine</code> (single-coder wait &amp; odd-ID stagger), and <code>request_dongle</code> (<code>usleep(500)</code> cooldown check).</li>
+                            <li><strong>Why it matters:</strong> Yields CPU time to other threads and prevents 100% CPU core spinning during delays.</li>
+                        </ul>
+                    </li>
+                </ul>
+            </div>
         </section>
     </div>
 

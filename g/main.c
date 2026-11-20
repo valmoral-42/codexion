@@ -6,7 +6,7 @@
 /*   By: valmoral <valmoral@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/06 17:25:41 by valmoral          #+#    #+#             */
-/*   Updated: 2026/11/18 16:53:30 by valmoral         ###   ########.fr       */
+/*   Updated: 2026/11/20 16:43:55 by valmoral         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -38,9 +38,9 @@ static int	validate_params(t_params *p)
 
 static int	parse_params(t_params *p, char **argv)
 {
-	int	temp;
+	int	status;
 
-	temp = 0;
+	status = 0;
 	p->number_of_coders = atoi(argv[1]);
 	p->time_to_burnout = atoi(argv[2]);
 	p->time_to_compile = atoi(argv[3]);
@@ -48,7 +48,7 @@ static int	parse_params(t_params *p, char **argv)
 	p->time_to_refactor = atoi(argv[5]);
 	p->number_of_compiles_required = atoi(argv[6]);
 	p->dongle_cooldown = atoi(argv[7]);
-	temp = validate_params(p);
+	status = validate_params(p);
 	if (strcmp(argv[8], "edf") == 0)
 		p->scheduler = EDF;
 	else if (strcmp(argv[8], "fifo") == 0)
@@ -56,9 +56,9 @@ static int	parse_params(t_params *p, char **argv)
 	else
 	{
 		printf("Error: scheduler must be edf or fifo\n");
-		return (1);
+		status = 1;
 	}
-	return (temp);
+	return (status);
 }
 
 static void	init_node(t_data *data, int i)
