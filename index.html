@@ -567,7 +567,7 @@ ul.flow-list li::before {
         <button class="tab-btn active" onclick="switchTab(event, 'visual-tab')">Visual Overview</button>
         <button class="tab-btn" onclick="switchTab(event, 'tech-tab')">Project flow</button>
         <button class="tab-btn" onclick="switchTab(event, 'walkthrough-tab')">Code Walkthrough</button>
-        <button class="tab-btn" onclick="switchTab(event, 'concepts-tab')">Concepts</button>
+        <button class="tab-btn" onclick="switchTab(event, 'concepts-tab')">Concepts (AF)</button>
     </div>
 
     <!-- TAB 1: VISUAL OVERVIEW -->
@@ -2032,7 +2032,7 @@ static int  parse_params(t_params *p, char **argv)
                         </ul>
                     </li>
                     <li class="fn-item">
-                        <div class="fn-title"><code>clock_gettime</code> (<code>&lt;time.h&gt;</code>)</div>
+                        <div class="fn-title"><code>clock_gettime (UNUSED)</code> (<code>&lt;time.h&gt;</code>)</div>
                         <ul class="fn-sublist">
                             <li><strong>General:</strong> High-resolution nanosecond clock (<code>struct timespec</code>) supporting monotonic (<code>CLOCK_MONOTONIC</code>) or real-time (<code>CLOCK_REALTIME</code>) clocks.</li>
                             <li><strong>In Codexion:</strong> Authorized by the subject (unused since you use <code>gettimeofday</code>, which the subject recommends for simplicity).</li>
