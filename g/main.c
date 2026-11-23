@@ -6,7 +6,7 @@
 /*   By: valmoral <valmoral@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/06 17:25:41 by valmoral          #+#    #+#             */
-/*   Updated: 2026/11/23 16:30:50 by valmoral         ###   ########.fr       */
+/*   Updated: 2026/11/23 19:26:01 by valmoral         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -40,8 +40,8 @@ static int	validate_params(t_params *params)
 static int	parse_params(t_params *params, char **argv)
 {
 	int	status;
+	int i;
 
-	status = 0;
 	params->number_of_coders = atoi(argv[1]);
 	params->time_to_burnout = atoi(argv[2]);
 	params->time_to_compile = atoi(argv[3]);
@@ -49,16 +49,18 @@ static int	parse_params(t_params *params, char **argv)
 	params->time_to_refactor = atoi(argv[5]);
 	params->number_of_compiles_required = atoi(argv[6]);
 	params->dongle_cooldown = atoi(argv[7]);
+	i = 0;
+	while (argv[7][i] >= '0' && argv[7][i] <= '9')
+		i++;
+	if (!argv[7][0] || argv[7][i])
+		params->dongle_cooldown = -1;
 	status = validate_params(params);
 	if (strcmp(argv[8], "edf") == 0)
 		params->scheduler = EDF;
 	else if (strcmp(argv[8], "fifo") == 0)
 		params->scheduler = FIFO;
 	else
-	{
-		printf("Error: scheduler must be edf or fifo\n");
-		status = 1;
-	}
+		return(printf("Error: scheduler must be edf or fifo\n"), 1);
 	return (status);
 }
 
