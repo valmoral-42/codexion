@@ -6,7 +6,7 @@
 /*   By: valmoral <valmoral@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/06 17:16:54 by valmoral          #+#    #+#             */
-/*   Updated: 2026/11/12 17:10:23 by valmoral         ###   ########.fr       */
+/*   Updated: 2026/11/23 16:30:36 by valmoral         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -76,7 +76,7 @@ typedef struct s_coder
 	t_dongle		*right_dongle;
 	int				compile_counter;
 	long			last_compile_start;
-	pthread_mutex_t	mutex;
+	pthread_mutex_t	coder_mutex;
 	pthread_mutex_t	*print_mutex;
 	int				*stop_flag;
 	pthread_mutex_t	*stop_mutex;

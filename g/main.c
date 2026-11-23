@@ -6,53 +6,54 @@
 /*   By: valmoral <valmoral@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/06 17:25:41 by valmoral          #+#    #+#             */
-/*   Updated: 2026/11/20 16:43:55 by valmoral         ###   ########.fr       */
+/*   Updated: 2026/11/23 16:30:50 by valmoral         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "codexion.h"
 
-static int	validate_params(t_params *p)
+static int	validate_params(t_params *params)
 {
-	if (p->number_of_coders <= 0)
+	if (params->number_of_coders <= 0)
 		printf("Error: invalid number_of_coders\n");
-	if (p->time_to_burnout <= 0)
+	if (params->time_to_burnout <= 0)
 		printf("Error: invalid time_to_burnout\n");
-	if (p->time_to_compile <= 0)
+	if (params->time_to_compile <= 0)
 		printf("Error: invalid time_to_compile\n");
-	if (p->time_to_debug <= 0)
+	if (params->time_to_debug <= 0)
 		printf("Error: invalid time_to_debug\n");
-	if (p->time_to_refactor <= 0)
+	if (params->time_to_refactor <= 0)
 		printf("Error: invalid time_to_refactor\n");
-	if (p->number_of_compiles_required <= 0)
+	if (params->number_of_compiles_required <= 0)
 		printf("Error: invalid number_of_compiles_required\n");
-	if (p->dongle_cooldown < 0)
+	if (params->dongle_cooldown < 0)
 		printf("Error: invalid dongle_cooldown\n");
-	if ((p->number_of_coders <= 0) || (p->time_to_burnout <= 0)
-		|| (p->time_to_compile <= 0) || (p->time_to_debug <= 0)
-		|| (p->time_to_refactor <= 0) || (p->number_of_compiles_required <= 0)
-		|| (p->dongle_cooldown < 0))
+	if ((params->number_of_coders <= 0) || (params->time_to_burnout <= 0)
+		|| (params->time_to_compile <= 0) || (params->time_to_debug <= 0)
+		|| (params->time_to_refactor <= 0)
+		|| (params->number_of_compiles_required <= 0)
+		|| (params->dongle_cooldown < 0))
 		return (1);
 	return (0);
 }
 
-static int	parse_params(t_params *p, char **argv)
+static int	parse_params(t_params *params, char **argv)
 {
 	int	status;
 
 	status = 0;
-	p->number_of_coders = atoi(argv[1]);
-	p->time_to_burnout = atoi(argv[2]);
-	p->time_to_compile = atoi(argv[3]);
-	p->time_to_debug = atoi(argv[4]);
-	p->time_to_refactor = atoi(argv[5]);
-	p->number_of_compiles_required = atoi(argv[6]);
-	p->dongle_cooldown = atoi(argv[7]);
-	status = validate_params(p);
+	params->number_of_coders = atoi(argv[1]);
+	params->time_to_burnout = atoi(argv[2]);
+	params->time_to_compile = atoi(argv[3]);
+	params->time_to_debug = atoi(argv[4]);
+	params->time_to_refactor = atoi(argv[5]);
+	params->number_of_compiles_required = atoi(argv[6]);
+	params->dongle_cooldown = atoi(argv[7]);
+	status = validate_params(params);
 	if (strcmp(argv[8], "edf") == 0)
-		p->scheduler = EDF;
+		params->scheduler = EDF;
 	else if (strcmp(argv[8], "fifo") == 0)
-		p->scheduler = FIFO;
+		params->scheduler = FIFO;
 	else
 	{
 		printf("Error: scheduler must be edf or fifo\n");
@@ -81,7 +82,7 @@ static void	init_node(t_data *data, int i)
 	data->coders[i].print_mutex = &data->print_mutex;
 	data->coders[i].stop_flag = &data->stop_flag;
 	data->coders[i].stop_mutex = &data->stop_mutex;
-	pthread_mutex_init(&data->coders[i].mutex, NULL);
+	pthread_mutex_init(&data->coders[i].coder_mutex, NULL);
 }
 
 static int	init_data(t_data *data)

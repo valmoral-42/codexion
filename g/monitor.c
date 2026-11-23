@@ -6,7 +6,7 @@
 /*   By: valmoral <valmoral@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/06 17:25:49 by valmoral          #+#    #+#             */
-/*   Updated: 2026/11/12 17:15:41 by valmoral         ###   ########.fr       */
+/*   Updated: 2026/11/23 16:32:10 by valmoral         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -51,18 +51,18 @@ static void	trigger_completion(t_data *data)
 
 static int	check_coder_status(t_data *data, int i, int *finished)
 {
-	pthread_mutex_lock(&data->coders[i].mutex);
+	pthread_mutex_lock(&data->coders[i].coder_mutex);
 	if (data->coders[i].compile_counter
 		>= data->params.number_of_compiles_required)
 		(*finished)++;
 	if (get_time() - data->coders[i].last_compile_start
 		>= data->params.time_to_burnout)
 	{
-		pthread_mutex_unlock(&data->coders[i].mutex);
+		pthread_mutex_unlock(&data->coders[i].coder_mutex);
 		trigger_burnout(data, i);
 		return (1);
 	}
-	pthread_mutex_unlock(&data->coders[i].mutex);
+	pthread_mutex_unlock(&data->coders[i].coder_mutex);
 	return (0);
 }
 

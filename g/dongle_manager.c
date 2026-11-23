@@ -6,7 +6,7 @@
 /*   By: valmoral <valmoral@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/06 17:25:30 by valmoral          #+#    #+#             */
-/*   Updated: 2026/11/12 17:11:38 by valmoral         ###   ########.fr       */
+/*   Updated: 2026/11/23 16:31:55 by valmoral         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -21,38 +21,39 @@ static t_request	get_request(t_coder *coder)
 		req.priority = get_time();
 	else
 	{
-		pthread_mutex_lock(&coder->mutex);
+		pthread_mutex_lock(&coder->coder_mutex);
 		req.priority = coder->last_compile_start
 			+ coder->params->time_to_burnout;
-		pthread_mutex_unlock(&coder->mutex);
+		pthread_mutex_unlock(&coder->coder_mutex);
 	}
 	return (req);
 }
 
-static void	request_dongle(t_coder *c, t_dongle *d)
+static void	request_dongle(t_coder *coder, t_dongle *dongle)
 {
-	pthread_mutex_lock(&d->mutex);
-	heap_insert(&d->heap, get_request(c), c->params->scheduler);
-	while (check_stop(c) == 0)
+	pthread_mutex_lock(&dongle->mutex);
+	heap_insert(&dongle->heap, get_request(coder), coder->params->scheduler);
+	while (check_stop(coder) == 0)
 	{
-		if (d->status == STATUS_AVAILABLE
-			&& d->heap.requests[0].coder_id == c->id)
+		if (dongle->status == STATUS_AVAILABLE
+			&& dongle->heap.requests[0].coder_id == coder->id)
 		{
-			if (get_time() >= d->last_release_time + c->params->dongle_cooldown)
+			if (get_time() >= dongle->last_release_time
+				+ coder->params->dongle_cooldown)
 				break ;
-			pthread_mutex_unlock(&d->mutex);
+			pthread_mutex_unlock(&dongle->mutex);
 			usleep(500);
-			pthread_mutex_lock(&d->mutex);
+			pthread_mutex_lock(&dongle->mutex);
 		}
 		else
-			pthread_cond_wait(&d->cond, &d->mutex);
+			pthread_cond_wait(&dongle->cond, &dongle->mutex);
 	}
-	if (check_stop(c) == 0)
+	if (check_stop(coder) == 0)
 	{
-		heap_extract(&d->heap, c->params->scheduler);
-		d->status = STATUS_USING;
+		heap_extract(&dongle->heap, coder->params->scheduler);
+		dongle->status = STATUS_USING;
 	}
-	pthread_mutex_unlock(&d->mutex);
+	pthread_mutex_unlock(&dongle->mutex);
 }
 
 static void	release_dongle(t_dongle *dongle)

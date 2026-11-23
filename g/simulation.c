@@ -6,7 +6,7 @@
 /*   By: valmoral <valmoral@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/06 17:26:01 by valmoral          #+#    #+#             */
-/*   Updated: 2026/11/12 17:11:06 by valmoral         ###   ########.fr       */
+/*   Updated: 2026/11/23 16:31:21 by valmoral         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -15,10 +15,10 @@
 static void	do_compiling(t_coder *coder)
 {
 	print_status(coder, "is compiling");
-	pthread_mutex_lock(&coder->mutex);
+	pthread_mutex_lock(&coder->coder_mutex);
 	coder->compile_counter++;
 	coder->last_compile_start = get_time();
-	pthread_mutex_unlock(&coder->mutex);
+	pthread_mutex_unlock(&coder->coder_mutex);
 	ft_usleep(coder->params->time_to_compile);
 }
 
@@ -34,9 +34,9 @@ static int	should_continue_compiling(t_coder *coder)
 {
 	int	count;
 
-	pthread_mutex_lock(&coder->mutex);
+	pthread_mutex_lock(&coder->coder_mutex);
 	count = coder->compile_counter;
-	pthread_mutex_unlock(&coder->mutex);
+	pthread_mutex_unlock(&coder->coder_mutex);
 	if (count >= coder->params->number_of_compiles_required)
 		return (0);
 	return (1);
@@ -71,24 +71,25 @@ void	*coder_routine(void *arg)
 
 void	run_simulation(t_data *data)
 {
-	pthread_t	mon;
-	pthread_t	*th;
+	pthread_t	monitor_thread;
+	pthread_t	*coder_threads;
 	int			i;
 
-	th = malloc(data->params.number_of_coders * sizeof(pthread_t));
-	if (!th)
+	coder_threads = malloc(data->params.number_of_coders * sizeof(pthread_t));
+	if (!coder_threads)
 		return ;
 	data->params.start_time = get_time();
 	i = -1;
 	while (++i < data->params.number_of_coders)
 		data->coders[i].last_compile_start = data->params.start_time;
-	pthread_create(&mon, NULL, monitor_routine, data);
+	pthread_create(&monitor_thread, NULL, monitor_routine, data);
 	i = -1;
 	while (++i < data->params.number_of_coders)
-		pthread_create(&th[i], NULL, coder_routine, &data->coders[i]);
-	pthread_join(mon, NULL);
+		pthread_create(&coder_threads[i], NULL, coder_routine,
+			&data->coders[i]);
+	pthread_join(monitor_thread, NULL);
 	i = -1;
 	while (++i < data->params.number_of_coders)
-		pthread_join(th[i], NULL);
-	free(th);
+		pthread_join(coder_threads[i], NULL);
+	free(coder_threads);
 }

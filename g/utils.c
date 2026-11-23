@@ -6,7 +6,7 @@
 /*   By: valmoral <valmoral@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/06 17:26:05 by valmoral          #+#    #+#             */
-/*   Updated: 2026/11/12 17:15:34 by valmoral         ###   ########.fr       */
+/*   Updated: 2026/11/23 16:32:26 by valmoral         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -59,7 +59,7 @@ void	clean_data(t_data *data)
 	i = 0;
 	while (i < data->params.number_of_coders)
 	{
-		pthread_mutex_destroy(&data->coders[i].mutex);
+		pthread_mutex_destroy(&data->coders[i].coder_mutex);
 		pthread_mutex_destroy(&data->dongles[i].mutex);
 		pthread_cond_destroy(&data->dongles[i].cond);
 		free(data->dongles[i].heap.requests);
