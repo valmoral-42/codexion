@@ -567,7 +567,7 @@ ul.flow-list li::before {
         <button class="tab-btn active" onclick="switchTab(event, 'visual-tab')">Visual Overview</button>
         <button class="tab-btn" onclick="switchTab(event, 'tech-tab')">Project flow</button>
         <button class="tab-btn" onclick="switchTab(event, 'walkthrough-tab')">Code Walkthrough</button>
-        <button class="tab-btn" onclick="switchTab(event, 'concepts-tab')">Concepts</button>
+        <button class="tab-btn" onclick="switchTab(event, 'concepts-tab')">Concepts (AF) </button>
     </div>
 
     <!-- TAB 1: VISUAL OVERVIEW -->
@@ -1527,98 +1527,128 @@ static int  parse_params(t_params *params, char **argv)
             <!-- FILE 4: scheduler.c -->
             <div id="file-scheduler" class="sub-tab-content">
                 <div class="func-sub-tabs">
-                    <button class="func-sub-btn active" onclick="switchFuncTab(event, 'sched-cmp')">cmp_request</button>
+                    <button class="func-sub-btn active" onclick="switchFuncTab(event, 'sched-overview')">How Array Min-Heap Works</button>
+                    <button class="func-sub-btn" onclick="switchFuncTab(event, 'sched-cmp')">cmp_request</button>
                     <button class="func-sub-btn" onclick="switchFuncTab(event, 'sched-ins')">heap_insert</button>
                     <button class="func-sub-btn" onclick="switchFuncTab(event, 'sched-ext')">heap_extract</button>
                 </div>
 
-                <div id="sched-cmp" class="func-content active card" style="width: 100%;">
+                <div id="sched-overview" class="func-content active card" style="width: 100%;">
+                    <h3>Concept: How a Binary Min-Heap Lives Inside a Plain C Array</h3>
+                    <p style="margin-top: 0.5rem;">
+                        Instead of allocating pointers (<code>left</code> / <code>right</code>) like a linked tree, <code>t_heap</code> stores a binary tree inside a flat array: <code>t_request *requests</code>. The "shape" of the tree is purely mathematical based on array indices:
+                    </p>
+                    <div class="deep-dive">
+                        <h4>Visualizing the Tree &harr; Array Mapping</h4>
+                        <div class="diagram-box">Tree View (Highest Priority Always at Root [0]):
+
+               [0]  Coder 3 (deadline: 120)   &lt;-- Winner (requests[0])
+              /   \
+           [1]     [2]  Coder 1 (150) / Coder 4 (180)
+          /   \
+       [3]     [4]      Coder 2 (200) / Coder 5 (210)
+
+Flat C Array in Memory (heap->requests):
+Index:  |   0   |   1   |   2   |   3   |   4   |
+Value:  |  120  |  150  |  180  |  200  |  210  |</div>
+                        <h4>The Three Index Formulas You Need to Know</h4>
+                        <ul>
+                            <li><strong>Parent of node <code>i</code>:</strong> <code>(i - 1) / 2</code> (e.g., parent of <code>[3]</code> is <code>(3 - 1) / 2 = [1]</code>; parent of <code>[4]</code> is <code>(4 - 1) / 2 = [1]</code> via integer division).</li>
+                            <li><strong>Left child of node <code>i</code>:</strong> <code>2 * i + 1</code> (e.g., left child of <code>[1]</code> is <code>2(1) + 1 = [3]</code>).</li>
+                            <li><strong>Right child of node <code>i</code>:</strong> <code>2 * i + 2</code> (which is simply <code>left_child + 1</code>).</li>
+                        </ul>
+                        <p style="margin-top: 0.5rem;">
+                            <strong>Key Rule:</strong> A Min-Heap is <em>not</em> fully sorted from left to right—it only guarantees one invariant: <strong>every parent has higher priority than both of its children</strong>. That single rule guarantees <code>requests[0]</code> is always the #1 coder in <code>O(1)</code> read time.
+                        </p>
+                    </div>
+                </div>
+
+                <div id="sched-cmp" class="func-content card" style="width: 100%;">
                     <h3>Function: <code>cmp_request</code></h3>
                     <div class="code-block">int cmp_request(t_request a, t_request b, t_scheduler type)
 {
-    /* FIFO policy: compare arrival timestamps */
     if (type == FIFO)
         return (a.priority &lt; b.priority);
-
-    /* EDF policy: compare burnout deadlines, fallback to coder ID on tie */
     if (a.priority != b.priority)
         return (a.priority &lt; b.priority);
-    return (a.coder_id &gt; b.coder_id); 
+    return (a.coder_id &gt; b.coder_id);
 }</div>
                     <div class="deep-dive">
-                        <h4>Decoupled Priority Comparator</h4>
+                        <h4>What Question Does This Function Answer?</h4>
+                        <p>Read every call to <code>cmp_request(a, b, type)</code> as the yes/no question: <strong>"Should request <code>a</code> sit ABOVE request <code>b</code> in the heap?"</strong> (<code>1</code> = yes, <code>0</code> = no).</p>
                         <ul>
-                            <li><strong>Returns <code>1</code> if Request <code>a</code> Outranks Request <code>b</code>:</strong> Both <code>heap_insert</code> and <code>heap_extract</code> call this single comparator, meaning the heap mechanics never need to know whether FIFO or EDF is active.</li>
-                            <li><strong>Deterministic Tie-Breaking:</strong> Under EDF, if two coders have the exact same burnout deadline (<code>a.priority == b.priority</code>), <code>a.coder_id &gt; b.coder_id</code> deterministically prioritizes the higher coder ID.</li>
+                            <li><strong><code>type == FIFO</code>:</strong> <code>a.priority</code> is the millisecond timestamp when coder <code>a</code> asked for the dongle. Smaller timestamp = arrived earlier &rarr; returns <code>1</code>.</li>
+                            <li><strong><code>type == EDF</code> (Different Deadlines):</strong> <code>a.priority</code> is <code>last_compile_start + time_to_burnout</code>. Smaller deadline = closer to burning out &rarr; returns <code>1</code>.</li>
+                            <li><strong><code>type == EDF</code> (Exact Tie):</strong> When two coders have the exact same burnout deadline (<code>a.priority == b.priority</code>), <code>a.coder_id &gt; b.coder_id</code> gives priority to the coder with the <strong>higher ID</strong>.</li>
+                            <li><strong>Why Decoupling Helps:</strong> Neither <code>heap_insert</code> nor <code>heap_extract</code> checks <code>FIFO</code> or <code>EDF</code>—they just ask <code>cmp_request</code> which node wins.</li>
                         </ul>
                     </div>
                 </div>
 
                 <div id="sched-ins" class="func-content card" style="width: 100%;">
-                    <h3>Function: <code>heap_insert</code></h3>
+                    <h3>Function: <code>heap_insert</code> (Sift-Up)</h3>
                     <div class="code-block">void    heap_insert(t_heap *heap, t_request req, t_scheduler type)
 {
-    int         curr;
+    int         child;
     int         parent;
     t_request   tmp;
 
-    /* Place new request at the end of the heap array and increment size */
-    curr = heap->size;
+    child = heap->size;
     heap->size++;
-    heap->requests[curr] = req;
-
-    /* Bubble up ('sift-up') to restore min-heap property */
-    while (curr > 0)
+    heap->requests[child] = req;
+    while (child > 0)
     {
-        parent = (curr - 1) / 2;
-        if (cmp_request(heap->requests[curr], heap->requests[parent], type))
+        parent = (child - 1) / 2;
+        if (cmp_request(heap->requests[child], heap->requests[parent], type))
         {
-            tmp = heap->requests[curr];
-            heap->requests[curr] = heap->requests[parent];
+            tmp = heap->requests[child];
+            heap->requests[child] = heap->requests[parent];
             heap->requests[parent] = tmp;
-            curr = parent;
+            child = parent;
         }
         else
             break ;
     }
 }</div>
                     <div class="deep-dive">
-                        <h4>Binary Min-Heap Sift-Up (O(log n))</h4>
+                        <h4>Step-by-Step Trace: How Sift-Up Works</h4>
                         <ol>
-                            <li><strong>Append at Leaf:</strong> Places the new <code>t_request</code> at the next open array slot (<code>heap->size</code>) and increments <code>size</code>.</li>
-                            <li><strong>Array Tree Math:</strong> For any node at index <code>curr</code>, its parent lives at <code>(curr - 1) / 2</code>.</li>
-                            <li><strong>Bubble Up:</strong> Compares the new node against its parent via <code>cmp_request</code>. If the child has higher priority, they swap positions and <code>curr</code> moves up to <code>parent</code> until reaching index <code>0</code> (root) or a higher-priority parent.</li>
+                            <li><strong>Drop at the Bottom:</strong> Places the new request at index <code>child = heap->size</code> (the next empty slot at the bottom of the tree) and increments <code>heap->size</code>.</li>
+                            <li><strong>Climb Toward the Root (<code>while (child &gt; 0)</code>):</strong> Finds its parent index with <code>parent = (child - 1) / 2</code>.</li>
+                            <li><strong>Compare &amp; Swap:</strong> Asks <code>cmp_request(requests[child], requests[parent], type)</code>. If the new child outranks its parent, swaps them in the array and updates <code>child = parent</code> to keep climbing.</li>
+                            <li><strong>Stop Condition:</strong> Stops as soon as <code>child == 0</code> (reached the top) or the parent already has higher/equal priority (<code>else break</code>).</li>
                         </ol>
+                        <div class="diagram-box">Example: Insert deadline 110 into [120, 150, 180]
+Step 1 (Append at index 3):   [120, 150, 180, (110)]   child=3, parent=(3-1)/2=1 (150)
+Step 2 (110 &lt; 150 -&gt; Swap):    [120, (110), 180, 150]   child=1, parent=(1-1)/2=0 (120)
+Step 3 (110 &lt; 120 -&gt; Swap):    [(110), 120, 180, 150]   child=0 -&gt; loop ends!</div>
                     </div>
                 </div>
 
                 <div id="sched-ext" class="func-content card" style="width: 100%;">
-                    <h3>Function: <code>heap_extract</code></h3>
+                    <h3>Function: <code>heap_extract</code> (Sift-Down)</h3>
                     <div class="code-block">t_request   heap_extract(t_heap *heap, t_scheduler type)
 {
     t_request   extracted;
     t_request   tmp;
-    int         curr;
+    int         parent;
     int         smallest;
 
-    /* Extract root element (highest priority request at index 0) */
     extracted = heap->requests[0];
     heap->requests[0] = heap->requests[--heap->size];
-    curr = 0;
-
-    /* Sift down to restore min-heap order invariant */
-    while (2 * curr + 1 < heap->size)
+    parent = 0;
+    while (2 * parent + 1 < heap->size)
     {
-        smallest = 2 * curr + 1;
-        if (smallest + 1 < heap->size &amp;&amp; cmp_request(
-            heap->requests[smallest + 1], heap->requests[smallest], type))
+        smallest = 2 * parent + 1;
+        if (smallest + 1 < heap->size && cmp_request(
+                heap->requests[smallest + 1], heap->requests[smallest], type))
             smallest++;
-        if (cmp_request(heap->requests[smallest], heap->requests[curr], type))
+        if (cmp_request(heap->requests[smallest], heap->requests[parent], type))
         {
-            tmp = heap->requests[curr];
-            heap->requests[curr] = heap->requests[smallest];
+            tmp = heap->requests[parent];
+            heap->requests[parent] = heap->requests[smallest];
             heap->requests[smallest] = tmp;
-            curr = smallest;
+            parent = smallest;
         }
         else
             break ;
@@ -1626,12 +1656,17 @@ static int  parse_params(t_params *params, char **argv)
     return (extracted);
 }</div>
                     <div class="deep-dive">
-                        <h4>Binary Min-Heap Sift-Down (O(log n))</h4>
+                        <h4>Step-by-Step Trace: How Sift-Down Works</h4>
                         <ol>
-                            <li><strong>Pop Root &amp; Plug Hole:</strong> Saves <code>requests[0]</code> (the winning coder) to return, decrements <code>heap->size</code>, and moves the last element in the array into index <code>0</code>.</li>
-                            <li><strong>Find Highest-Priority Child:</strong> Left child is at <code>2 * curr + 1</code>, right child is at <code>2 * curr + 2</code>. Checks if the right child exists and outranks the left child.</li>
-                            <li><strong>Sink Down:</strong> If the winning child outranks <code>requests[curr]</code>, swaps them and continues downward until the heap invariant is restored.</li>
+                            <li><strong>Save Winner &amp; Move Last Element to Root:</strong> Stores <code>requests[0]</code> in <code>extracted</code>. Decrements <code>heap->size</code> and moves the final element (<code>requests[--heap->size]</code>) into <code>requests[0]</code> so there is no gap in the array.</li>
+                            <li><strong>Loop While <code>parent</code> Has at Least a Left Child:</strong> <code>2 * parent + 1 &lt; heap->size</code> checks if a left child exists (if there is no left child, there cannot be a right child either).</li>
+                            <li><strong>Pick the Higher-Priority Child:</strong> Starts with <code>smallest = 2 * parent + 1</code> (left child). If a right child exists (<code>smallest + 1 &lt; heap->size</code>) and outranks the left child, <code>smallest++</code> switches to the right child.</li>
+                            <li><strong>Sink Down:</strong> If the winning child outranks <code>requests[parent]</code>, swaps them and moves <code>parent = smallest</code> downward; otherwise <code>break</code> and return <code>extracted</code>.</li>
                         </ol>
+                        <div class="diagram-box">Example: Extract root from [110, 120, 180, 150]
+Step 1 (Save 110, move last [150] to [0]):  [(150), 120, 180]   size becomes 3
+Step 2 (Compare children of [0]: 120 vs 180): smallest = index 1 (120 wins)
+Step 3 (120 &lt; 150 -&gt; Swap):                  [120, (150), 180]   parent=1, 2(1)+1=3 &gt;= size -&gt; done!</div>
                     </div>
                 </div>
             </div>
@@ -1996,7 +2031,7 @@ static int  parse_params(t_params *params, char **argv)
                         </ul>
                     </li>
                     <li class="fn-item">
-                        <div class="fn-title"><code>pthread_cond_signal</code></div>
+                        <div class="fn-title"><code>[UNUSED] pthread_cond_signal</code></div>
                         <ul class="fn-sublist">
                             <li><strong>General:</strong> Wakes up a single arbitrary thread waiting on a condition variable.</li>
                             <li><strong>In Codexion:</strong> Not used in your implementation (and intentionally avoided).</li>
@@ -2037,7 +2072,7 @@ static int  parse_params(t_params *params, char **argv)
                         </ul>
                     </li>
                     <li class="fn-item">
-                        <div class="fn-title"><code>clock_gettime</code> (<code>&lt;time.h&gt;</code>)</div>
+                        <div class="fn-title"><code>[UNUSED] clock_gettime</code> (<code>&lt;time.h&gt;</code>)</div>
                         <ul class="fn-sublist">
                             <li><strong>General:</strong> High-resolution nanosecond clock (<code>struct timespec</code>) supporting monotonic (<code>CLOCK_MONOTONIC</code>) or real-time (<code>CLOCK_REALTIME</code>) clocks.</li>
                             <li><strong>In Codexion:</strong> Authorized by the subject (unused since you use <code>gettimeofday</code>, which the subject recommends for simplicity).</li>

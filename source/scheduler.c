@@ -6,7 +6,7 @@
 /*   By: valmoral <valmoral@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/06 17:25:56 by valmoral          #+#    #+#             */
-/*   Updated: 2026/11/12 17:12:02 by valmoral         ###   ########.fr       */
+/*   Updated: 2026/11/30 19:11:08 by valmoral         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -20,25 +20,25 @@ int	cmp_request(t_request a, t_request b, t_scheduler type)
 		return (a.priority < b.priority);
 	return (a.coder_id > b.coder_id);
 }
-
+/*make aux function for the SWAP*/
 void	heap_insert(t_heap *heap, t_request req, t_scheduler type)
 {
-	int			curr;
+	int			child;
 	int			parent;
 	t_request	tmp;
 
-	curr = heap->size;
+	child = heap->size;
 	heap->size++;
-	heap->requests[curr] = req;
-	while (curr > 0)
+	heap->requests[child] = req;
+	while (child > 0)
 	{
-		parent = (curr - 1) / 2;
-		if (cmp_request(heap->requests[curr], heap->requests[parent], type))
+		parent = (child - 1) / 2;
+		if (cmp_request(heap->requests[child], heap->requests[parent], type))
 		{
-			tmp = heap->requests[curr];
-			heap->requests[curr] = heap->requests[parent];
+			tmp = heap->requests[child];
+			heap->requests[child] = heap->requests[parent];
 			heap->requests[parent] = tmp;
-			curr = parent;
+			child = parent;
 		}
 		else
 			break ;
@@ -49,24 +49,24 @@ t_request	heap_extract(t_heap *heap, t_scheduler type)
 {
 	t_request	extracted;
 	t_request	tmp;
-	int			curr;
+	int			parent;
 	int			smallest;
 
 	extracted = heap->requests[0];
 	heap->requests[0] = heap->requests[--heap->size];
-	curr = 0;
-	while (2 * curr + 1 < heap->size)
+	parent = 0;
+	while (2 * parent + 1 < heap->size)
 	{
-		smallest = 2 * curr + 1;
+		smallest = 2 * parent + 1;
 		if (smallest + 1 < heap->size && cmp_request(
 				heap->requests[smallest + 1], heap->requests[smallest], type))
 			smallest++;
-		if (cmp_request(heap->requests[smallest], heap->requests[curr], type))
+		if (cmp_request(heap->requests[smallest], heap->requests[parent], type))
 		{
-			tmp = heap->requests[curr];
-			heap->requests[curr] = heap->requests[smallest];
+			tmp = heap->requests[parent];
+			heap->requests[parent] = heap->requests[smallest];
 			heap->requests[smallest] = tmp;
-			curr = smallest;
+			parent = smallest;
 		}
 		else
 			break ;

@@ -6,7 +6,7 @@
 /*   By: valmoral <valmoral@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/06 17:25:41 by valmoral          #+#    #+#             */
-/*   Updated: 2026/11/23 19:26:01 by valmoral         ###   ########.fr       */
+/*   Updated: 2026/11/30 15:58:45 by valmoral         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -40,7 +40,7 @@ static int	validate_params(t_params *params)
 static int	parse_params(t_params *params, char **argv)
 {
 	int	status;
-	int i;
+	int	i;
 
 	params->number_of_coders = atoi(argv[1]);
 	params->time_to_burnout = atoi(argv[2]);
@@ -60,7 +60,7 @@ static int	parse_params(t_params *params, char **argv)
 	else if (strcmp(argv[8], "fifo") == 0)
 		params->scheduler = FIFO;
 	else
-		return(printf("Error: scheduler must be edf or fifo\n"), 1);
+		return (printf("Error: scheduler must be edf or fifo\n"), 1);
 	return (status);
 }
 
