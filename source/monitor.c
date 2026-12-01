@@ -6,7 +6,7 @@
 /*   By: valmoral <valmoral@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/06 17:25:49 by valmoral          #+#    #+#             */
-/*   Updated: 2026/11/23 16:32:10 by valmoral         ###   ########.fr       */
+/*   Updated: 2026/12/01 20:08:36 by valmoral         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -41,7 +41,7 @@ static void	trigger_burnout(t_data *data, int i)
 	wake_up_all(data);
 }
 
-static void	trigger_completion(t_data *data)
+void	trigger_completion(t_data *data)
 {
 	pthread_mutex_lock(&data->stop_mutex);
 	data->stop_flag = 1;

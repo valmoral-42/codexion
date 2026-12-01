@@ -6,13 +6,32 @@
 /*   By: valmoral <valmoral@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/06 17:25:41 by valmoral          #+#    #+#             */
-/*   Updated: 2026/12/01 18:58:55 by valmoral         ###   ########.fr       */
+/*   Updated: 2026/12/01 20:07:29 by valmoral         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "codexion.h"
 
-static void	init_node(t_data *data, int i)
+static void	cleanup_partial(t_data *data, int count)
+{
+	int	i;
+
+	i = 0;
+	while (i < count)
+	{
+		pthread_mutex_destroy(&data->coders[i].coder_mutex);
+		pthread_mutex_destroy(&data->dongles[i].mutex);
+		pthread_cond_destroy(&data->dongles[i].cond);
+		free(data->dongles[i].heap.requests);
+		i++;
+	}
+	pthread_mutex_destroy(&data->print_mutex);
+	pthread_mutex_destroy(&data->stop_mutex);
+	free(data->dongles);
+	free(data->coders);
+}
+
+static int	init_node(t_data *data, int i)
 {
 	data->dongles[i].id = i + 1;
 	data->dongles[i].status = STATUS_AVAILABLE;
@@ -21,6 +40,8 @@ static void	init_node(t_data *data, int i)
 	data->dongles[i].heap.size = 0;
 	data->dongles[i].heap.requests = malloc(
 			data->params.number_of_coders * sizeof(t_request));
+	if (!data->dongles[i].heap.requests)
+		return (1);
 	pthread_mutex_init(&data->dongles[i].mutex, NULL);
 	pthread_cond_init(&data->dongles[i].cond, NULL);
 	data->coders[i].id = i + 1;
@@ -33,6 +54,7 @@ static void	init_node(t_data *data, int i)
 	data->coders[i].stop_flag = &data->stop_flag;
 	data->coders[i].stop_mutex = &data->stop_mutex;
 	pthread_mutex_init(&data->coders[i].coder_mutex, NULL);
+	return (0);
 }
 
 static int	init_data(t_data *data)
@@ -45,10 +67,11 @@ static int	init_data(t_data *data)
 	data->dongles = malloc(data->params.number_of_coders * sizeof(t_dongle));
 	data->coders = malloc(data->params.number_of_coders * sizeof(t_coder));
 	if (!data->dongles || !data->coders)
-		return (1);
+		return (cleanup_partial(data, 0), 1);
 	i = -1;
 	while (++i < data->params.number_of_coders)
-		init_node(data, i);
+		if (init_node(data, i) != 0)
+			return (cleanup_partial(data, i), 1);
 	return (0);
 }
 

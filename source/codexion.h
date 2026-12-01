@@ -6,7 +6,7 @@
 /*   By: valmoral <valmoral@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/06 17:16:54 by valmoral          #+#    #+#             */
-/*   Updated: 2026/12/01 19:48:15 by valmoral         ###   ########.fr       */
+/*   Updated: 2026/12/01 20:08:22 by valmoral         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -106,6 +106,7 @@ int			take_dongles(t_coder *coder);
 void		return_dongles(t_coder *coder);
 void		*coder_routine(void *arg);
 void		run_simulation(t_data *data);
+void		trigger_completion(t_data *data);
 void		*monitor_routine(void *arg);
 
 #endif

@@ -6,7 +6,7 @@
 /*   By: valmoral <valmoral@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/06 17:26:01 by valmoral          #+#    #+#             */
-/*   Updated: 2026/12/01 19:19:25 by valmoral         ###   ########.fr       */
+/*   Updated: 2026/12/01 20:11:00 by valmoral         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -87,14 +87,15 @@ void	run_simulation(t_data *data)
 	i = -1;
 	while (++i < data->params.number_of_coders)
 		data->coders[i].last_compile_start = data->params.start_time;
-	pthread_create(&monitor_thread, NULL, monitor_routine, data);
+	if (pthread_create(&monitor_thread, NULL, monitor_routine, data) != 0)
+		return (free(coder_threads));
 	i = -1;
 	while (++i < data->params.number_of_coders)
-		pthread_create(&coder_threads[i], NULL, coder_routine,
-			&data->coders[i]);
+		if (pthread_create(&coder_threads[i], NULL, coder_routine,
+				&data->coders[i]) != 0 && (trigger_completion(data), 1))
+			break ;
 	pthread_join(monitor_thread, NULL);
-	i = -1;
-	while (++i < data->params.number_of_coders)
+	while (--i >= 0)
 		pthread_join(coder_threads[i], NULL);
 	free(coder_threads);
 }
