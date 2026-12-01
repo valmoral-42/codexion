@@ -20,7 +20,7 @@ int	cmp_request(t_request a, t_request b, t_scheduler type)
 		return (a.priority < b.priority);
 	return (a.coder_id > b.coder_id);
 }
-/*make aux function for the SWAP*/
+
 void	heap_insert(t_heap *heap, t_request req, t_scheduler type)
 {
 	int			child;
