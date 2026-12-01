@@ -6,7 +6,7 @@
 /*   By: valmoral <valmoral@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/06 17:26:05 by valmoral          #+#    #+#             */
-/*   Updated: 2026/11/23 16:32:26 by valmoral         ###   ########.fr       */
+/*   Updated: 2026/12/01 19:16:07 by valmoral         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -20,12 +20,12 @@ long	get_time(void)
 	return ((tv.tv_sec * 1000) + (tv.tv_usec / 1000));
 }
 
-void	ft_usleep(long time_in_ms)
+void	ft_usleep(t_coder *coder, long time_in_ms)
 {
 	long	target_time;
 
 	target_time = get_time() + time_in_ms;
-	while (get_time() < target_time)
+	while (get_time() < target_time && check_stop(coder) == 0)
 		usleep(100);
 }
 

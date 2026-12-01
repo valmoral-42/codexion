@@ -6,7 +6,7 @@
 /*   By: valmoral <valmoral@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/06 17:16:54 by valmoral          #+#    #+#             */
-/*   Updated: 2026/11/23 16:30:36 by valmoral         ###   ########.fr       */
+/*   Updated: 2026/12/01 19:48:15 by valmoral         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -49,6 +49,7 @@ typedef struct s_request
 {
 	int		coder_id;
 	long	priority;
+	long	arrival;
 }	t_request;
 
 typedef struct s_heap
@@ -93,10 +94,11 @@ typedef struct s_data
 }	t_data;
 
 long		get_time(void);
-void		ft_usleep(long time_in_ms);
+void		ft_usleep(t_coder *coder, long time_in_ms);
 int			check_stop(t_coder *coder);
 void		print_status(t_coder *coder, char *status);
 void		clean_data(t_data *data);
+int			parse_params(t_params *params, char **argv);
 int			cmp_request(t_request a, t_request b, t_scheduler type);
 void		heap_insert(t_heap *heap, t_request req, t_scheduler type);
 t_request	heap_extract(t_heap *heap, t_scheduler type);

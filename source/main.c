@@ -6,63 +6,11 @@
 /*   By: valmoral <valmoral@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/06 17:25:41 by valmoral          #+#    #+#             */
-/*   Updated: 2026/11/30 15:58:45 by valmoral         ###   ########.fr       */
+/*   Updated: 2026/12/01 18:58:55 by valmoral         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "codexion.h"
-
-static int	validate_params(t_params *params)
-{
-	if (params->number_of_coders <= 0)
-		printf("Error: invalid number_of_coders\n");
-	if (params->time_to_burnout <= 0)
-		printf("Error: invalid time_to_burnout\n");
-	if (params->time_to_compile <= 0)
-		printf("Error: invalid time_to_compile\n");
-	if (params->time_to_debug <= 0)
-		printf("Error: invalid time_to_debug\n");
-	if (params->time_to_refactor <= 0)
-		printf("Error: invalid time_to_refactor\n");
-	if (params->number_of_compiles_required <= 0)
-		printf("Error: invalid number_of_compiles_required\n");
-	if (params->dongle_cooldown < 0)
-		printf("Error: invalid dongle_cooldown\n");
-	if ((params->number_of_coders <= 0) || (params->time_to_burnout <= 0)
-		|| (params->time_to_compile <= 0) || (params->time_to_debug <= 0)
-		|| (params->time_to_refactor <= 0)
-		|| (params->number_of_compiles_required <= 0)
-		|| (params->dongle_cooldown < 0))
-		return (1);
-	return (0);
-}
-
-static int	parse_params(t_params *params, char **argv)
-{
-	int	status;
-	int	i;
-
-	params->number_of_coders = atoi(argv[1]);
-	params->time_to_burnout = atoi(argv[2]);
-	params->time_to_compile = atoi(argv[3]);
-	params->time_to_debug = atoi(argv[4]);
-	params->time_to_refactor = atoi(argv[5]);
-	params->number_of_compiles_required = atoi(argv[6]);
-	params->dongle_cooldown = atoi(argv[7]);
-	i = 0;
-	while (argv[7][i] >= '0' && argv[7][i] <= '9')
-		i++;
-	if (!argv[7][0] || argv[7][i])
-		params->dongle_cooldown = -1;
-	status = validate_params(params);
-	if (strcmp(argv[8], "edf") == 0)
-		params->scheduler = EDF;
-	else if (strcmp(argv[8], "fifo") == 0)
-		params->scheduler = FIFO;
-	else
-		return (printf("Error: scheduler must be edf or fifo\n"), 1);
-	return (status);
-}
 
 static void	init_node(t_data *data, int i)
 {

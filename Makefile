@@ -3,10 +3,10 @@ NAME = codexion
 CC = cc
 CFLAGS = -Wall -Wextra -Werror -pthread
 
-SRCS = main.c simulation.c dongle_manager.c scheduler.c monitor.c utils.c
+SRCS = source/main.c source/parser.c source/simulation.c source/dongle_manager.c source/scheduler.c source/monitor.c source/utils.c
 
 OBJS = $(SRCS:.c=.o)
-HEADERS = codexion.h
+HEADERS = source/codexion.h
 
 all: $(NAME)
 

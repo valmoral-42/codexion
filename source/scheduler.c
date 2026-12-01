@@ -6,7 +6,7 @@
 /*   By: valmoral <valmoral@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/06 17:25:56 by valmoral          #+#    #+#             */
-/*   Updated: 2026/11/30 19:11:08 by valmoral         ###   ########.fr       */
+/*   Updated: 2026/12/01 19:47:51 by valmoral         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -18,7 +18,9 @@ int	cmp_request(t_request a, t_request b, t_scheduler type)
 		return (a.priority < b.priority);
 	if (a.priority != b.priority)
 		return (a.priority < b.priority);
-	return (a.coder_id > b.coder_id);
+	if (a.arrival != b.arrival)
+		return (a.arrival < b.arrival);
+	return (a.coder_id < b.coder_id);
 }
 
 void	heap_insert(t_heap *heap, t_request req, t_scheduler type)

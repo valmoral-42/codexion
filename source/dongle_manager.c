@@ -6,7 +6,7 @@
 /*   By: valmoral <valmoral@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/06 17:25:30 by valmoral          #+#    #+#             */
-/*   Updated: 2026/11/23 16:31:55 by valmoral         ###   ########.fr       */
+/*   Updated: 2026/12/01 19:51:03 by valmoral         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -17,8 +17,9 @@ static t_request	get_request(t_coder *coder)
 	t_request	req;
 
 	req.coder_id = coder->id;
+	req.arrival = get_time();
 	if (coder->params->scheduler == FIFO)
-		req.priority = get_time();
+		req.priority = req.arrival;
 	else
 	{
 		pthread_mutex_lock(&coder->coder_mutex);
@@ -29,68 +30,75 @@ static t_request	get_request(t_coder *coder)
 	return (req);
 }
 
-static void	request_dongle(t_coder *coder, t_dongle *dongle)
+static void	sync_pair(t_coder *coder, t_dongle **a, t_dongle **b, int lock)
 {
-	pthread_mutex_lock(&dongle->mutex);
-	heap_insert(&dongle->heap, get_request(coder), coder->params->scheduler);
-	while (check_stop(coder) == 0)
+	if (coder->left_dongle->id < coder->right_dongle->id)
 	{
-		if (dongle->status == STATUS_AVAILABLE
-			&& dongle->heap.requests[0].coder_id == coder->id)
-		{
-			if (get_time() >= dongle->last_release_time
-				+ coder->params->dongle_cooldown)
-				break ;
-			pthread_mutex_unlock(&dongle->mutex);
-			usleep(500);
-			pthread_mutex_lock(&dongle->mutex);
-		}
-		else
-			pthread_cond_wait(&dongle->cond, &dongle->mutex);
+		*a = coder->left_dongle;
+		*b = coder->right_dongle;
 	}
-	if (check_stop(coder) == 0)
+	else
 	{
-		heap_extract(&dongle->heap, coder->params->scheduler);
-		dongle->status = STATUS_USING;
+		*a = coder->right_dongle;
+		*b = coder->left_dongle;
 	}
-	pthread_mutex_unlock(&dongle->mutex);
+	if (lock)
+	{
+		pthread_mutex_lock(&(*a)->mutex);
+		pthread_mutex_lock(&(*b)->mutex);
+	}
+	else
+	{
+		pthread_mutex_unlock(&(*b)->mutex);
+		pthread_mutex_unlock(&(*a)->mutex);
+	}
 }
 
-static void	release_dongle(t_dongle *dongle)
+static int	can_claim(t_coder *coder, t_dongle *dongle)
 {
-	pthread_mutex_lock(&dongle->mutex);
-	dongle->status = STATUS_AVAILABLE;
-	dongle->last_release_time = get_time();
-	pthread_cond_broadcast(&dongle->cond);
-	pthread_mutex_unlock(&dongle->mutex);
+	return (dongle->status == STATUS_AVAILABLE
+		&& dongle->heap.requests[0].coder_id == coder->id
+		&& get_time() >= dongle->last_release_time
+		+ coder->params->dongle_cooldown);
 }
 
 int	take_dongles(t_coder *coder)
 {
-	if (coder->id % 2 == 0)
+	t_dongle	*first;
+	t_dongle	*second;
+
+	sync_pair(coder, &first, &second, 1);
+	heap_insert(&first->heap, get_request(coder), coder->params->scheduler);
+	heap_insert(&second->heap, get_request(coder), coder->params->scheduler);
+	while (check_stop(coder) == 0)
 	{
-		request_dongle(coder, coder->left_dongle);
-		print_status(coder, "has taken a dongle");
-		request_dongle(coder, coder->right_dongle);
-		print_status(coder, "has taken a dongle");
+		if (can_claim(coder, first) && can_claim(coder, second))
+		{
+			heap_extract(&first->heap, coder->params->scheduler);
+			heap_extract(&second->heap, coder->params->scheduler);
+			first->status = STATUS_USING;
+			second->status = STATUS_USING;
+			sync_pair(coder, &first, &second, 0);
+			print_status(coder, "has taken a dongle");
+			return (print_status(coder, "has taken a dongle"), 0);
+		}
+		sync_pair(coder, &first, &second, 0);
+		usleep(200);
+		sync_pair(coder, &first, &second, 1);
 	}
-	else
-	{
-		request_dongle(coder, coder->right_dongle);
-		print_status(coder, "has taken a dongle");
-		request_dongle(coder, coder->left_dongle);
-		print_status(coder, "has taken a dongle");
-	}
-	if (check_stop(coder) == 1)
-	{
-		return_dongles(coder);
-		return (1);
-	}
-	return (0);
+	return (sync_pair(coder, &first, &second, 0), 1);
 }
 
 void	return_dongles(t_coder *coder)
 {
-	release_dongle(coder->left_dongle);
-	release_dongle(coder->right_dongle);
+	pthread_mutex_lock(&coder->left_dongle->mutex);
+	coder->left_dongle->status = STATUS_AVAILABLE;
+	coder->left_dongle->last_release_time = get_time();
+	pthread_cond_broadcast(&coder->left_dongle->cond);
+	pthread_mutex_unlock(&coder->left_dongle->mutex);
+	pthread_mutex_lock(&coder->right_dongle->mutex);
+	coder->right_dongle->status = STATUS_AVAILABLE;
+	coder->right_dongle->last_release_time = get_time();
+	pthread_cond_broadcast(&coder->right_dongle->cond);
+	pthread_mutex_unlock(&coder->right_dongle->mutex);
 }

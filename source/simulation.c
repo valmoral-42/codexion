@@ -6,7 +6,7 @@
 /*   By: valmoral <valmoral@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/06 17:26:01 by valmoral          #+#    #+#             */
-/*   Updated: 2026/11/23 16:31:21 by valmoral         ###   ########.fr       */
+/*   Updated: 2026/12/01 19:19:25 by valmoral         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -16,18 +16,23 @@ static void	do_compiling(t_coder *coder)
 {
 	print_status(coder, "is compiling");
 	pthread_mutex_lock(&coder->coder_mutex);
-	coder->compile_counter++;
 	coder->last_compile_start = get_time();
 	pthread_mutex_unlock(&coder->coder_mutex);
-	ft_usleep(coder->params->time_to_compile);
+	ft_usleep(coder, coder->params->time_to_compile);
+	if (check_stop(coder) == 0)
+	{
+		pthread_mutex_lock(&coder->coder_mutex);
+		coder->compile_counter++;
+		pthread_mutex_unlock(&coder->coder_mutex);
+	}
 }
 
 static void	do_post_compile(t_coder *coder)
 {
 	print_status(coder, "is debugging");
-	ft_usleep(coder->params->time_to_debug);
+	ft_usleep(coder, coder->params->time_to_debug);
 	print_status(coder, "is refactoring");
-	ft_usleep(coder->params->time_to_refactor);
+	ft_usleep(coder, coder->params->time_to_refactor);
 }
 
 static int	should_continue_compiling(t_coder *coder)
