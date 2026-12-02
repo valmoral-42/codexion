@@ -6,7 +6,7 @@
 /*   By: valmoral <valmoral@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/06 17:16:54 by valmoral          #+#    #+#             */
-/*   Updated: 2026/12/02 16:25:42 by valmoral         ###   ########.fr       */
+/*   Updated: 2026/12/02 17:14:48 by valmoral         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -23,13 +23,13 @@
 typedef enum e_scheduler
 {
 	FIFO,
-	EDF,
+	EDF
 }	t_scheduler;
 
 typedef enum e_dongle_status
 {
 	STATUS_AVAILABLE,
-	STATUS_USING,
+	STATUS_USING
 }	t_dongle_status;
 
 typedef struct s_params
