@@ -6,7 +6,7 @@
 /*   By: valmoral <valmoral@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/06 17:25:49 by valmoral          #+#    #+#             */
-/*   Updated: 2026/12/01 20:08:36 by valmoral         ###   ########.fr       */
+/*   Updated: 2026/12/02 16:26:33 by valmoral         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -55,7 +55,7 @@ static int	check_coder_status(t_data *data, int i, int *finished)
 	if (data->coders[i].compile_counter
 		>= data->params.number_of_compiles_required)
 		(*finished)++;
-	if (get_time() - data->coders[i].last_compile_start
+	else if (get_time() - data->coders[i].last_compile_start
 		>= data->params.time_to_burnout)
 	{
 		pthread_mutex_unlock(&data->coders[i].coder_mutex);
@@ -73,7 +73,7 @@ void	*monitor_routine(void *arg)
 	int		i;
 
 	data = (t_data *)arg;
-	while (1)
+	while (check_stop(&data->coders[0]) == 0)
 	{
 		finished = 0;
 		i = -1;
@@ -87,4 +87,5 @@ void	*monitor_routine(void *arg)
 		}
 		usleep(1000);
 	}
+	return (NULL);
 }

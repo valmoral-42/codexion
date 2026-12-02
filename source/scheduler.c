@@ -6,7 +6,7 @@
 /*   By: valmoral <valmoral@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/06 17:25:56 by valmoral          #+#    #+#             */
-/*   Updated: 2026/12/01 19:47:51 by valmoral         ###   ########.fr       */
+/*   Updated: 2026/12/02 16:27:02 by valmoral         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -74,4 +74,32 @@ t_request	heap_extract(t_heap *heap, t_scheduler type)
 			break ;
 	}
 	return (extracted);
+}
+
+void	wait_first_request(t_coder *coder)
+{
+	int		count;
+	long	busy_time;
+	long	delay;
+	long	rank;
+
+	if (coder->params->scheduler == FIFO)
+	{
+		if (coder->id % 2 != 0)
+			usleep(1000);
+		return ;
+	}
+	count = coder->params->number_of_coders;
+	busy_time = coder->params->time_to_compile + coder->params->dongle_cooldown;
+	delay = (coder->id % 2) * busy_time;
+	if (count % 2 != 0)
+	{
+		rank = (coder->id - 1) / 2;
+		if (coder->id % 2 == 0)
+			rank += count / 2 + 1;
+		delay = (rank * busy_time + count / 2 - 1) / (count / 2);
+	}
+	if (coder->params->number_of_compiles_required > 1)
+		delay++;
+	ft_usleep(coder, coder->params->start_time + delay - get_time());
 }

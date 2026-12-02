@@ -6,7 +6,7 @@
 /*   By: valmoral <valmoral@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/06 17:26:01 by valmoral          #+#    #+#             */
-/*   Updated: 2026/12/01 20:11:00 by valmoral         ###   ########.fr       */
+/*   Updated: 2026/12/02 16:27:15 by valmoral         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -59,8 +59,7 @@ void	*coder_routine(void *arg)
 			usleep(1000);
 		return (NULL);
 	}
-	if (coder->id % 2 != 0)
-		usleep(1000);
+	wait_first_request(coder);
 	while (check_stop(coder) == 0 && should_continue_compiling(coder))
 	{
 		if (take_dongles(coder) == 1)
@@ -74,28 +73,31 @@ void	*coder_routine(void *arg)
 	return (NULL);
 }
 
-void	run_simulation(t_data *data)
+int	run_simulation(t_data *data)
 {
 	pthread_t	monitor_thread;
 	pthread_t	*coder_threads;
 	int			i;
+	int			failed;
 
 	coder_threads = malloc(data->params.number_of_coders * sizeof(pthread_t));
 	if (!coder_threads)
-		return ;
+		return (1);
 	data->params.start_time = get_time();
 	i = -1;
 	while (++i < data->params.number_of_coders)
 		data->coders[i].last_compile_start = data->params.start_time;
 	if (pthread_create(&monitor_thread, NULL, monitor_routine, data) != 0)
-		return (free(coder_threads));
+		return (free(coder_threads), 1);
 	i = -1;
 	while (++i < data->params.number_of_coders)
 		if (pthread_create(&coder_threads[i], NULL, coder_routine,
 				&data->coders[i]) != 0 && (trigger_completion(data), 1))
 			break ;
+	failed = (i != data->params.number_of_coders);
 	pthread_join(monitor_thread, NULL);
 	while (--i >= 0)
 		pthread_join(coder_threads[i], NULL);
 	free(coder_threads);
+	return (failed);
 }

@@ -6,7 +6,7 @@
 /*   By: valmoral <valmoral@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/06 17:16:54 by valmoral          #+#    #+#             */
-/*   Updated: 2026/12/01 20:08:22 by valmoral         ###   ########.fr       */
+/*   Updated: 2026/12/02 16:25:42 by valmoral         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -102,10 +102,11 @@ int			parse_params(t_params *params, char **argv);
 int			cmp_request(t_request a, t_request b, t_scheduler type);
 void		heap_insert(t_heap *heap, t_request req, t_scheduler type);
 t_request	heap_extract(t_heap *heap, t_scheduler type);
+void		wait_first_request(t_coder *coder);
 int			take_dongles(t_coder *coder);
 void		return_dongles(t_coder *coder);
 void		*coder_routine(void *arg);
-void		run_simulation(t_data *data);
+int			run_simulation(t_data *data);
 void		trigger_completion(t_data *data);
 void		*monitor_routine(void *arg);
 

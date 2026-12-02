@@ -6,7 +6,7 @@
 /*   By: valmoral <valmoral@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/06 17:25:41 by valmoral          #+#    #+#             */
-/*   Updated: 2026/12/01 20:07:29 by valmoral         ###   ########.fr       */
+/*   Updated: 2026/12/02 16:26:18 by valmoral         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -31,6 +31,18 @@ static void	cleanup_partial(t_data *data, int count)
 	free(data->coders);
 }
 
+static int	init_node_sync(t_dongle *dongle, t_coder *coder)
+{
+	if (pthread_mutex_init(&dongle->mutex, NULL) != 0)
+		return (1);
+	if (pthread_cond_init(&dongle->cond, NULL) != 0)
+		return (pthread_mutex_destroy(&dongle->mutex), 1);
+	if (pthread_mutex_init(&coder->coder_mutex, NULL) != 0)
+		return (pthread_cond_destroy(&dongle->cond),
+			pthread_mutex_destroy(&dongle->mutex), 1);
+	return (0);
+}
+
 static int	init_node(t_data *data, int i)
 {
 	data->dongles[i].id = i + 1;
@@ -42,8 +54,8 @@ static int	init_node(t_data *data, int i)
 			data->params.number_of_coders * sizeof(t_request));
 	if (!data->dongles[i].heap.requests)
 		return (1);
-	pthread_mutex_init(&data->dongles[i].mutex, NULL);
-	pthread_cond_init(&data->dongles[i].cond, NULL);
+	if (init_node_sync(&data->dongles[i], &data->coders[i]) != 0)
+		return (free(data->dongles[i].heap.requests), 1);
 	data->coders[i].id = i + 1;
 	data->coders[i].params = &data->params;
 	data->coders[i].left_dongle = &data->dongles[i];
@@ -53,7 +65,6 @@ static int	init_node(t_data *data, int i)
 	data->coders[i].print_mutex = &data->print_mutex;
 	data->coders[i].stop_flag = &data->stop_flag;
 	data->coders[i].stop_mutex = &data->stop_mutex;
-	pthread_mutex_init(&data->coders[i].coder_mutex, NULL);
 	return (0);
 }
 
@@ -61,8 +72,10 @@ static int	init_data(t_data *data)
 {
 	int	i;
 
-	pthread_mutex_init(&data->print_mutex, NULL);
-	pthread_mutex_init(&data->stop_mutex, NULL);
+	if (pthread_mutex_init(&data->print_mutex, NULL) != 0)
+		return (1);
+	if (pthread_mutex_init(&data->stop_mutex, NULL) != 0)
+		return (pthread_mutex_destroy(&data->print_mutex), 1);
 	data->stop_flag = 0;
 	data->dongles = malloc(data->params.number_of_coders * sizeof(t_dongle));
 	data->coders = malloc(data->params.number_of_coders * sizeof(t_coder));
@@ -78,6 +91,7 @@ static int	init_data(t_data *data)
 int	main(int argc, char **argv)
 {
 	t_data	data;
+	int		status;
 
 	if (argc != 9)
 	{
@@ -93,7 +107,7 @@ int	main(int argc, char **argv)
 		return (1);
 	if (init_data(&data) == 1)
 		return (1);
-	run_simulation(&data);
+	status = run_simulation(&data);
 	clean_data(&data);
-	return (0);
+	return (status);
 }

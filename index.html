@@ -659,7 +659,7 @@ ul.flow-list li::before {
                     <p>When multiple coders request the same dongle, the <strong>Scheduler</strong> decides:</p>
                     <ul style="margin-top: 0.5rem; margin-left: 1.5rem; font-size: 0.95rem;">
                         <li><strong>FIFO:</strong> First In, First Out. Access is granted strictly based on arrival timestamp.</li>
-                        <li><strong>EDF:</strong> Earliest Deadline First. Access is granted to the coder whose burnout deadline is closest, breaking ties by earlier <code>arrival</code> timestamp first, then lower <code>coder_id</code>.</li>
+                        <li><strong>EDF:</strong> Earliest Deadline First. Access is granted to the coder whose burnout deadline is closest, breaking ties by earlier <code>arrival</code> timestamp first, then lower <code>coder_id</code>, supported by deterministic initial pacing via <code>wait_first_request</code>.</li>
                     </ul>
                 </div>
                 <div class="card">
@@ -692,9 +692,9 @@ ul.flow-list li::before {
                 <h2>The Monitor Thread (The Grim Reaper)</h2>
                 <p style="max-width: 800px; margin: 1.5rem auto; font-size: 1.1rem; line-height: 1.8;">
                     Coders are entirely unaware of their impending doom. A separate overseer thread 
-                    constantly loops over the array of coders, inspecting their locked timestamps. If 
-                    <code>(current_time - last_compile_start) &gt;= time_to_burnout</code>, it immediately flags 
-                    the simulation as stopped.
+                    loops while <code>check_stop(&amp;data-&gt;coders[0]) == 0</code>, inspecting locked timestamps and compile quotas. 
+                    Coders who have not yet finished and satisfy <code>(current_time - last_compile_start) &gt;= time_to_burnout</code> 
+                    trigger an immediate stop.
                 </p>
                 <div class="latency-badge">
                     Latency Requirement: &le; 10 ms
@@ -714,12 +714,12 @@ ul.flow-list li::before {
             <div class="overview-container" style="align-items: flex-start; padding: 2rem;">
                 <p style="margin-bottom: 1rem;">The project is structured into 7 domain-driven C modules (all strictly &le; 5 functions per file and &le; 25 lines per function):</p>
                 <div class="code-block" style="width: 100%;">codexion.h        -> Struct blueprints, enums, and global function prototypes
-main.c            -> Entry point, heap allocation, circular wiring, and partial cleanup
+main.c            -> Entry point, checked mutex/cond &amp; heap init, circular wiring, and exit status propagation
 parser.c          -> Strict integer parsing (ft_atoi), bounds validation, and scheduler flag
-simulation.c      -> Thread creation/joining, failure recovery, and Coder lifecycle
+simulation.c      -> Thread creation/joining, failure status reporting, and Coder lifecycle
 dongle_manager.c  -> Atomic pair arbitration, canonical lock ordering, and cooldown tracking
-scheduler.c       -> Custom Binary Min-Heap & priority/arrival tie-breaker rules
-monitor.c         -> Overseer routine checking burnout thresholds and compile targets
+scheduler.c       -> Custom Binary Min-Heap, priority/arrival tie-breaker rules, and EDF initial wave pacing
+monitor.c         -> Overseer routine checking compile quotas, active burnout thresholds, and stop exit
 utils.c           -> Millisecond timing, interruptible polling sleep, logging, and teardown</div>
             </div>
         </section>
@@ -728,33 +728,33 @@ utils.c           -> Millisecond timing, interruptible polling sleep, logging, a
             <h2 class="section-header">In-Depth Execution Life Cycle</h2>
             <div class="grid-container">
                 <div class="card" style="grid-column: 1 / -1;">
-                    <h3>Phase 1: Strict Parsing &amp; Safe Memory Allocation (`parser.c` &amp; `main.c`)</h3>
+                    <h3>Phase 1: Strict Parsing &amp; Checked Resource Initialization (`parser.c` &amp; `main.c`)</h3>
                     <p style="margin-top: 0.5rem; margin-bottom: 1rem;">
                         <code>parse_params()</code> validates argument count (9), parses all 7 numeric inputs through a custom <code>ft_atoi()</code> 
                         that rejects trailing characters (<code>"2x"</code>), negative numbers, and 32-bit integer overflows, and verifies <code>"edf"</code> or <code>"fifo"</code>.
                     </p>
                     <p style="opacity: 0.85; font-size: 0.95rem;">
-                        <strong>Partial Allocation Safety:</strong> <code>init_data()</code> allocates <code>dongles</code>, <code>coders</code>, and each dongle's <code>heap.requests</code> array. 
-                        If any <code>malloc</code> fails mid-loop at index <code>i</code>, <code>cleanup_partial(data, i)</code> destroys only the <code>0..i-1</code> initialized mutexes/conds and frees all allocated blocks without leaking or segfaulting.
+                        <strong>Checked Sync &amp; Partial Allocation Rollback:</strong> <code>init_data()</code> and <code>init_node_sync()</code> verify the return status of every <code>pthread_mutex_init</code>, <code>pthread_cond_init</code>, and <code>malloc</code> call. 
+                        If any initialization fails mid-loop at index <code>i</code>, <code>cleanup_partial(data, i)</code> destroys only the <code>0..i-1</code> initialized primitives and frees all allocated blocks without leaking or segfaulting.
                     </p>
                 </div>
 
                 <div class="card" style="grid-column: 1 / -1;">
-                    <h3>Phase 2: Thread Spawning &amp; Fault-Tolerant Startup (`simulation.c`)</h3>
+                    <h3>Phase 2: Thread Spawning, Fault Return &amp; Initial Wave Pacing (`simulation.c` &amp; `scheduler.c`)</h3>
                     <p style="margin-top: 0.5rem; margin-bottom: 1rem;">
-                        The program records the exact baseline timestamp (<code>start_time</code>) via <code>gettimeofday</code> and sets every coder's initial <code>last_compile_start</code>. 
-                        It then spawns the <strong>Monitor Thread</strong> (<code>monitor_routine</code>) and N <strong>Coder Worker Threads</strong> (<code>coder_routine</code>), checking every <code>pthread_create</code> return code.
+                        <code>run_simulation()</code> returns an <code>int</code> exit status to <code>main()</code> so startup failures exit non-zero cleanly after <code>clean_data()</code>. 
+                        It records <code>start_time</code>, sets every coder's initial <code>last_compile_start</code>, spawns the Monitor and N Coder threads, and checks every <code>pthread_create</code> return code.
                     </p>
                     <p style="opacity: 0.85; font-size: 0.95rem;">
-                        <strong>Startup Fault Recovery:</strong> If creating the monitor fails, <code>coder_threads</code> is freed immediately without joining an uninitialized thread. 
-                        If spawning coder <code>i</code> fails mid-loop, <code>trigger_completion(data)</code> sets <code>stop_flag = 1</code> and joins only the monitor and the <code>0..i-1</code> threads that actually started.
+                        <strong>Startup Fault Recovery &amp; EDF Wave Staggering:</strong> If spawning coder <code>i</code> fails mid-loop, <code>trigger_completion(data)</code> stops running threads, joins <code>0..i-1</code>, and sets <code>failed = (i != data-&gt;params.number_of_coders)</code>. 
+                        Once running, <code>wait_first_request()</code> staggers odd coders by 1 ms under FIFO, or computes deterministic wave delays across even and odd rings under EDF so tight burnout margins never collide on turn 1.
                     </p>
                 </div>
 
                 <div class="card" style="grid-column: 1 / -1;">
                     <h3>Phase 3: The Coder Routine &amp; State Machine (`simulation.c`)</h3>
                     <p style="margin-top: 0.5rem; margin-bottom: 1rem;">
-                        Once running, each coder thread enters an active loop controlled by <code>check_stop()</code> and <code>should_continue_compiling()</code>:
+                        After <code>wait_first_request(coder)</code>, each coder thread enters an active loop controlled by <code>check_stop()</code> and <code>should_continue_compiling()</code>:
                     </p>
                     <ul class="flow-list" style="margin-top: 0.5rem;">
                         <li><strong>Acquire Dongle Pair:</strong> Invokes <code>take_dongles()</code>, which inserts requests into both heaps and waits until both dongles can be claimed simultaneously—never holding one dongle while waiting for the second.</li>
@@ -779,10 +779,11 @@ utils.c           -> Millisecond timing, interruptible polling sleep, logging, a
                 <div class="card" style="grid-column: 1 / -1;">
                     <h3>Phase 5: The Monitor Overseer &amp; Interruptible Shutdown (`monitor.c` &amp; `utils.c`)</h3>
                     <p style="margin-top: 0.5rem; margin-bottom: 1rem;">
-                        Running concurrently on its own thread, the Monitor sweeps all coders every 1 ms (<code>usleep(1000)</code>), locking each coder's <code>coder_mutex</code> briefly to inspect <code>last_compile_start</code> and <code>compile_counter</code>.
+                        Running concurrently on its own thread, the Monitor loops while <code>check_stop(&amp;data-&gt;coders[0]) == 0</code>, sweeping all coders every 1 ms. 
+                        In <code>check_coder_status()</code>, an <code>else if</code> ensures a coder who has already reached <code>number_of_compiles_required</code> is counted as finished rather than falsely flagged for burnout while peers finish.
                     </p>
                     <p style="opacity: 0.85; font-size: 0.95rem;">
-                        <strong>Sub-Millisecond Wakeup:</strong> When burnout or full completion triggers <code>stop_flag = 1</code>, every active <code>ft_usleep(coder, ...)</code> checks <code>check_stop(coder)</code> every 100 &mu;s and exits immediately—even if a coder was in the middle of a 60,000 ms compile.
+                        <strong>Sub-Millisecond Wakeup:</strong> When burnout, full completion, or startup error triggers <code>stop_flag = 1</code>, the monitor exits cleanly and every active <code>ft_usleep(coder, ...)</code> breaks within 0.1 ms.
                     </p>
                 </div>
             </div>
@@ -969,10 +970,11 @@ int         parse_params(t_params *params, char **argv);
 int         cmp_request(t_request a, t_request b, t_scheduler type);
 void        heap_insert(t_heap *heap, t_request req, t_scheduler type);
 t_request   heap_extract(t_heap *heap, t_scheduler type);
+void        wait_first_request(t_coder *coder);
 int         take_dongles(t_coder *coder);
 void        return_dongles(t_coder *coder);
 void        *coder_routine(void *arg);
-void        run_simulation(t_data *data);
+int         run_simulation(t_data *data);
 void        trigger_completion(t_data *data);
 void        *monitor_routine(void *arg);
 
@@ -984,6 +986,7 @@ void        *monitor_routine(void *arg);
             <div id="file-main" class="sub-tab-content">
                 <div class="func-sub-tabs">
                     <button class="func-sub-btn active" onclick="switchFuncTab(event, 'main-clean')">cleanup_partial</button>
+                    <button class="func-sub-btn" onclick="switchFuncTab(event, 'main-sync')">init_node_sync</button>
                     <button class="func-sub-btn" onclick="switchFuncTab(event, 'main-init')">init_node</button>
                     <button class="func-sub-btn" onclick="switchFuncTab(event, 'main-initdata')">init_data</button>
                     <button class="func-sub-btn" onclick="switchFuncTab(event, 'main-main')">main</button>
@@ -1012,8 +1015,29 @@ void        *monitor_routine(void *arg);
                     <div class="deep-dive">
                         <h4>Why Partial Rollback Is Required</h4>
                         <ul>
-                            <li><strong>Safe Under Fault Injection:</strong> If <code>malloc</code> fails when allocating <code>dongles</code>, <code>coders</code>, or <code>heap.requests</code> at index <code>count</code>, only indices <code>0..count - 1</code> have initialized mutexes and condition variables.</li>
-                            <li><strong>Zero Leaks &amp; Zero Segfaults:</strong> Destroys only the <code>count</code> initialized nodes, destroys <code>print_mutex</code> and <code>stop_mutex</code>, and safely calls <code>free()</code> on both top-level pointers (since <code>free(NULL)</code> is a guaranteed no-op in C).</li>
+                            <li><strong>Safe Under Fault Injection:</strong> If <code>malloc</code> or sync init fails at index <code>count</code>, only indices <code>0..count - 1</code> have initialized mutexes and condition variables.</li>
+                            <li><strong>Zero Leaks &amp; Zero Segfaults:</strong> Destroys only the <code>count</code> initialized nodes, destroys <code>print_mutex</code> and <code>stop_mutex</code>, and safely calls <code>free()</code> on both top-level pointers.</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div id="main-sync" class="func-content card" style="width: 100%;">
+                    <h3>Function: <code>init_node_sync</code></h3>
+                    <div class="code-block">static int  init_node_sync(t_dongle *dongle, t_coder *coder)
+{
+    if (pthread_mutex_init(&amp;dongle->mutex, NULL) != 0)
+        return (1);
+    if (pthread_cond_init(&amp;dongle->cond, NULL) != 0)
+        return (pthread_mutex_destroy(&amp;dongle->mutex), 1);
+    if (pthread_mutex_init(&amp;coder->coder_mutex, NULL) != 0)
+        return (pthread_cond_destroy(&amp;dongle->cond),
+            pthread_mutex_destroy(&amp;dongle->mutex), 1);
+    return (0);
+}</div>
+                    <div class="deep-dive">
+                        <h4>Checked Primitive Initialization</h4>
+                        <ul>
+                            <li>Validates the return code of all three <code>pthread_*_init</code> calls for node <code>i</code> and unwinds any earlier primitive in that node immediately if a subsequent init fails.</li>
                         </ul>
                     </div>
                 </div>
@@ -1031,8 +1055,8 @@ void        *monitor_routine(void *arg);
             data->params.number_of_coders * sizeof(t_request));
     if (!data->dongles[i].heap.requests)
         return (1);
-    pthread_mutex_init(&data->dongles[i].mutex, NULL);
-    pthread_cond_init(&data->dongles[i].cond, NULL);
+    if (init_node_sync(&amp;data->dongles[i], &amp;data->coders[i]) != 0)
+        return (free(data->dongles[i].heap.requests), 1);
     data->coders[i].id = i + 1;
     data->coders[i].params = &amp;data->params;
     data->coders[i].left_dongle = &amp;data->dongles[i];
@@ -1042,13 +1066,12 @@ void        *monitor_routine(void *arg);
     data->coders[i].print_mutex = &amp;data->print_mutex;
     data->coders[i].stop_flag = &amp;data->stop_flag;
     data->coders[i].stop_mutex = &amp;data->stop_mutex;
-    pthread_mutex_init(&data->coders[i].coder_mutex, NULL);
     return (0);
 }</div>
                     <div class="deep-dive">
                         <h4>How It Works</h4>
                         <ul>
-                            <li>Allocates <code>heap.requests</code> first and returns <code>1</code> immediately on <code>NULL</code> before initializing that slot's mutexes/conds, ensuring <code>cleanup_partial(data, i)</code> cleans up cleanly.</li>
+                            <li>Allocates <code>heap.requests</code> first, then calls <code>init_node_sync()</code> (freeing <code>heap.requests</code> on failure), ensuring <code>cleanup_partial(data, i)</code> only touches fully initialized slots <code>0..i-1</code>.</li>
                             <li>Wires each coder to <code>dongles[i]</code> (left) and <code>dongles[(i + 1) % N]</code> (right), plus shared pointers to <code>t_data</code>'s locks and <code>stop_flag</code>.</li>
                         </ul>
                     </div>
@@ -1060,8 +1083,10 @@ void        *monitor_routine(void *arg);
 {
     int i;
 
-    pthread_mutex_init(&amp;data->print_mutex, NULL);
-    pthread_mutex_init(&amp;data->stop_mutex, NULL);
+    if (pthread_mutex_init(&amp;data->print_mutex, NULL) != 0)
+        return (1);
+    if (pthread_mutex_init(&amp;data->stop_mutex, NULL) != 0)
+        return (pthread_mutex_destroy(&amp;data->print_mutex), 1);
     data->stop_flag = 0;
     data->dongles = malloc(data->params.number_of_coders * sizeof(t_dongle));
     data->coders = malloc(data->params.number_of_coders * sizeof(t_coder));
@@ -1080,6 +1105,7 @@ void        *monitor_routine(void *arg);
                     <div class="code-block">int main(int argc, char **argv)
 {
     t_data  data;
+    int     status;
 
     if (argc != 9)
     {
@@ -1095,9 +1121,9 @@ void        *monitor_routine(void *arg);
         return (1);
     if (init_data(&amp;data) == 1)
         return (1);
-    run_simulation(&amp;data);
+    status = run_simulation(&amp;data);
     clean_data(&amp;data);
-    return (0);
+    return (status);
 }</div>
                 </div>
             </div>
@@ -1276,8 +1302,7 @@ void        *monitor_routine(void *arg);
             usleep(1000);
         return (NULL);
     }
-    if (coder->id % 2 != 0)
-        usleep(1000);
+    wait_first_request(coder);
     while (check_stop(coder) == 0 &amp;&amp; should_continue_compiling(coder))
     {
         if (take_dongles(coder) == 1)
@@ -1294,36 +1319,39 @@ void        *monitor_routine(void *arg);
 
                 <div id="sim-run" class="func-content card" style="width: 100%;">
                     <h3>Function: <code>run_simulation</code></h3>
-                    <div class="code-block">void    run_simulation(t_data *data)
+                    <div class="code-block">int run_simulation(t_data *data)
 {
     pthread_t   monitor_thread;
     pthread_t   *coder_threads;
     int         i;
+    int         failed;
 
     coder_threads = malloc(data->params.number_of_coders * sizeof(pthread_t));
     if (!coder_threads)
-        return ;
+        return (1);
     data->params.start_time = get_time();
     i = -1;
     while (++i < data->params.number_of_coders)
         data->coders[i].last_compile_start = data->params.start_time;
     if (pthread_create(&amp;monitor_thread, NULL, monitor_routine, data) != 0)
-        return (free(coder_threads));
+        return (free(coder_threads), 1);
     i = -1;
     while (++i < data->params.number_of_coders)
         if (pthread_create(&amp;coder_threads[i], NULL, coder_routine,
                 &amp;data->coders[i]) != 0 &amp;&amp; (trigger_completion(data), 1))
             break ;
+    failed = (i != data->params.number_of_coders);
     pthread_join(monitor_thread, NULL);
     while (--i >= 0)
         pthread_join(coder_threads[i], NULL);
     free(coder_threads);
+    return (failed);
 }</div>
                     <div class="deep-dive">
-                        <h4>Thread Creation Fault Tolerance</h4>
+                        <h4>Thread Creation Fault Tolerance &amp; Exit Status</h4>
                         <ul>
-                            <li>If <code>pthread_create</code> fails for <code>monitor_thread</code>, frees <code>coder_threads</code> and returns immediately without calling <code>pthread_join</code> on an uninitialized handle.</li>
-                            <li>If <code>pthread_create</code> fails at coder index <code>i</code>, calls <code>trigger_completion(data)</code> to stop already-running threads, breaks so <code>i</code> holds the exact count of created coder threads, and joins <code>monitor_thread</code> plus <code>coder_threads[0..i-1]</code>.</li>
+                            <li>Returns <code>1</code> if <code>coder_threads</code> allocation or <code>monitor_thread</code> creation fails, propagating non-zero exit status to <code>main()</code> after <code>clean_data()</code>.</li>
+                            <li>If <code>pthread_create</code> fails at coder index <code>i</code>, calls <code>trigger_completion(data)</code> to stop already-running threads, breaks so <code>i</code> holds the exact count of created coder threads, records <code>failed = (i != number_of_coders)</code>, and joins all active threads.</li>
                         </ul>
                     </div>
                 </div>
@@ -1473,6 +1501,7 @@ void        *monitor_routine(void *arg);
                     <button class="func-sub-btn" onclick="switchFuncTab(event, 'sched-cmp')">cmp_request</button>
                     <button class="func-sub-btn" onclick="switchFuncTab(event, 'sched-ins')">heap_insert</button>
                     <button class="func-sub-btn" onclick="switchFuncTab(event, 'sched-ext')">heap_extract</button>
+                    <button class="func-sub-btn" onclick="switchFuncTab(event, 'sched-wait')">wait_first_request</button>
                 </div>
 
                 <div id="sched-overview" class="func-content active card" style="width: 100%;">
@@ -1559,6 +1588,44 @@ void        *monitor_routine(void *arg);
     return (extracted);
 }</div>
                 </div>
+
+                <div id="sched-wait" class="func-content card" style="width: 100%;">
+                    <h3>Function: <code>wait_first_request</code></h3>
+                    <div class="code-block">void    wait_first_request(t_coder *coder)
+{
+    int     count;
+    long    busy_time;
+    long    delay;
+    long    rank;
+
+    if (coder->params->scheduler == FIFO)
+    {
+        if (coder->id % 2 != 0)
+            usleep(1000);
+        return ;
+    }
+    count = coder->params->number_of_coders;
+    busy_time = coder->params->time_to_compile + coder->params->dongle_cooldown;
+    delay = (coder->id % 2) * busy_time;
+    if (count % 2 != 0)
+    {
+        rank = (coder->id - 1) / 2;
+        if (coder->id % 2 == 0)
+            rank += count / 2 + 1;
+        delay = (rank * busy_time + count / 2 - 1) / (count / 2);
+    }
+    if (coder->params->number_of_compiles_required > 1)
+        delay++;
+    ft_usleep(coder, coder->params->start_time + delay - get_time());
+}</div>
+                    <div class="deep-dive">
+                        <h4>Deterministic Wave Pacing for Tight EDF Deadlines</h4>
+                        <ul>
+                            <li><strong>FIFO Mode:</strong> Preserves the classic 1 ms odd-ID stagger so even coders grab pairs first without contention.</li>
+                            <li><strong>EDF Mode:</strong> Computes each coder's exact initial slot offset from <code>busy_time = time_to_compile + dongle_cooldown</code>. On even rings, even coders start at <code>0</code> and odd coders at <code>busy_time</code>; on odd rings, coders are ranked in non-overlapping waves (<code>1, 3, ..., 2, 4, ...</code>) so every coder gets a clean compile window before <code>time_to_burnout</code> expires.</li>
+                        </ul>
+                    </div>
+                </div>
             </div>
 
             <!-- FILE 6: monitor.c -->
@@ -1625,7 +1692,7 @@ void        *monitor_routine(void *arg);
     if (data->coders[i].compile_counter
         >= data->params.number_of_compiles_required)
         (*finished)++;
-    if (get_time() - data->coders[i].last_compile_start
+    else if (get_time() - data->coders[i].last_compile_start
         >= data->params.time_to_burnout)
     {
         pthread_mutex_unlock(&amp;data->coders[i].coder_mutex);
@@ -1635,6 +1702,12 @@ void        *monitor_routine(void *arg);
     pthread_mutex_unlock(&amp;data->coders[i].coder_mutex);
     return (0);
 }</div>
+                    <div class="deep-dive">
+                        <h4>Why <code>else if</code> Matters</h4>
+                        <ul>
+                            <li>Once coder <code>i</code> reaches <code>number_of_compiles_required</code>, their thread exits and stops updating <code>last_compile_start</code>. Using <code>else if</code> guarantees a finished coder never triggers a false burnout while waiting for slower peers to complete their final compiles.</li>
+                        </ul>
+                    </div>
                 </div>
 
                 <div id="mon-rout" class="func-content card" style="width: 100%;">
@@ -1646,7 +1719,7 @@ void        *monitor_routine(void *arg);
     int     i;
 
     data = (t_data *)arg;
-    while (1)
+    while (check_stop(&amp;data->coders[0]) == 0)
     {
         finished = 0;
         i = -1;
@@ -1660,6 +1733,7 @@ void        *monitor_routine(void *arg);
         }
         usleep(1000);
     }
+    return (NULL);
 }</div>
                 </div>
             </div>
@@ -1786,15 +1860,16 @@ void        *monitor_routine(void *arg);
                 </div>
 
                 <div class="card" style="grid-column: 1 / -1;">
-                    <h3>3. Partial Allocation Rollback &amp; Thread Creation Guards (<code>main.c</code> &amp; <code>simulation.c</code>)</h3>
+                    <h3>3. Checked Primitive Initialization, Partial Rollback &amp; Exit Status Propagation (<code>main.c</code> &amp; <code>simulation.c</code>)</h3>
                     <p style="margin-top: 0.5rem;">
-                        Added <code>cleanup_partial(t_data *data, int count)</code> in <code>main.c</code> and guarded every <code>pthread_create()</code> call in <code>run_simulation()</code>.
+                        Added <code>init_node_sync()</code> and <code>cleanup_partial()</code> in <code>main.c</code>, guarded every <code>pthread_mutex_init</code>, <code>pthread_cond_init</code>, and <code>pthread_create</code> call, and changed <code>run_simulation()</code> to return <code>int</code>.
                     </p>
                     <div class="deep-dive">
                         <h4>What Changed &amp; Why</h4>
                         <ul>
-                            <li><strong>No Leaks or Segfaults on <code>malloc</code> Failure:</strong> <code>init_node()</code> now checks <code>heap.requests</code> allocation and returns <code>1</code> on failure. <code>cleanup_partial(data, i)</code> destroys only the <code>0..i-1</code> initialized mutexes/conds and frees all allocated blocks without touching uninitialized memory.</li>
-                            <li><strong>No Hangs on <code>pthread_create</code> Failure:</strong> If monitor creation fails, <code>coder_threads</code> is freed immediately without joining an invalid handle. If coder <code>i</code> fails mid-loop, <code>trigger_completion(data)</code> signals stop and joins only the monitor and threads <code>0..i-1</code>.</li>
+                            <li><strong>Checked Mutex/Cond Initialization:</strong> <code>init_data()</code> and <code>init_node_sync()</code> now check every <code>pthread_mutex_init</code> and <code>pthread_cond_init</code> return value, rolling back earlier primitives immediately on error.</li>
+                            <li><strong>No Leaks or Segfaults on Failure:</strong> <code>cleanup_partial(data, i)</code> destroys only the <code>0..i-1</code> initialized mutexes/conds and frees all allocated blocks without touching uninitialized memory.</li>
+                            <li><strong>Non-Zero Exit on Thread Failure:</strong> <code>run_simulation()</code> returns <code>1</code> if thread allocation or creation fails, propagating the error exit code to <code>main()</code> after <code>clean_data()</code>.</li>
                         </ul>
                     </div>
                 </div>
@@ -1819,6 +1894,21 @@ void        *monitor_routine(void *arg);
                         </ul>
                     </div>
                 </div>
+
+                <div class="card" style="grid-column: 1 / -1;">
+                    <h3>5. Deterministic EDF Wave Pacing &amp; Finished-Coder Monitor Guard (<code>scheduler.c</code> &amp; <code>monitor.c</code>)</h3>
+                    <p style="margin-top: 0.5rem;">
+                        Added <code>wait_first_request()</code> in <code>scheduler.c</code> and tightened <code>check_coder_status()</code> and <code>monitor_routine()</code> in <code>monitor.c</code>.
+                    </p>
+                    <div class="deep-dive">
+                        <h4>What Changed &amp; Why</h4>
+                        <ul>
+                            <li><strong>Deterministic EDF Initial Waves (<code>wait_first_request</code>):</strong> Under EDF, coders stagger their first dongle request using <code>busy_time = time_to_compile + dongle_cooldown</code>—separating even rings into two waves and ranking odd rings into non-overlapping slots so tight burnout margins succeed reliably without first-turn collisions.</li>
+                            <li><strong>Finished-Coder Burnout Immunity (<code>else if</code> in <code>check_coder_status</code>):</strong> Once a coder reaches <code>number_of_compiles_required</code>, their thread exits and stops compiling; using <code>else if</code> ensures the monitor never flags a completed coder as burned out while slower peers finish.</li>
+                            <li><strong>Stop-Aware Monitor Loop:</strong> <code>monitor_routine()</code> now loops on <code>while (check_stop(&amp;data-&gt;coders[0]) == 0)</code> so it exits cleanly if <code>trigger_completion()</code> is invoked externally on thread spawn failure.</li>
+                        </ul>
+                    </div>
+                </div>
             </div>
         </section>
     </div>
@@ -1834,8 +1924,8 @@ void        *monitor_routine(void *arg);
                         <div class="fn-title"><code>pthread_create</code></div>
                         <ul class="fn-sublist">
                             <li><strong>General:</strong> Spawns a new concurrent thread of execution within the calling process, starting at a specified function with a single <code>void *</code> argument.</li>
-                            <li><strong>In Codexion:</strong> Used in <code>run_simulation</code> (<code>simulation.c</code>) to spawn <code>monitor_routine</code> and <code>N</code> worker <code>coder_routine</code> threads, with return-code checks to abort cleanly if thread creation fails.</li>
-                            <li><strong>Why it matters:</strong> Enables parallel execution so coders and the monitor run concurrently without risking invalid joins on failure.</li>
+                            <li><strong>In Codexion:</strong> Used in <code>run_simulation</code> (<code>simulation.c</code>) to spawn <code>monitor_routine</code> and <code>N</code> worker <code>coder_routine</code> threads, returning <code>1</code> on failure so <code>main()</code> exits cleanly with a non-zero code.</li>
+                            <li><strong>Why it matters:</strong> Enables parallel execution so coders and the monitor run concurrently without risking invalid joins or silent failures.</li>
                         </ul>
                     </li>
                     <li class="fn-item">
@@ -1859,8 +1949,8 @@ void        *monitor_routine(void *arg);
                         <div class="fn-title"><code>pthread_mutex_init</code></div>
                         <ul class="fn-sublist">
                             <li><strong>General:</strong> Initializes a <code>pthread_mutex_t</code> lock with default (<code>NULL</code>) or custom attributes.</li>
-                            <li><strong>In Codexion:</strong> Called in <code>init_data</code> and <code>init_node</code> (<code>main.c</code>) for <code>print_mutex</code>, <code>stop_mutex</code>, each <code>dongles[i].mutex</code>, and each <code>coders[i].coder_mutex</code>.</li>
-                            <li><strong>Why it matters:</strong> A mutex cannot be safely locked or unlocked until initialized.</li>
+                            <li><strong>In Codexion:</strong> Called with return-code validation in <code>init_data</code> and <code>init_node_sync</code> (<code>main.c</code>) for <code>print_mutex</code>, <code>stop_mutex</code>, each <code>dongles[i].mutex</code>, and each <code>coders[i].coder_mutex</code>.</li>
+                            <li><strong>Why it matters:</strong> A mutex cannot be safely locked or unlocked until initialized, and checking its return value prevents undefined behavior on resource exhaustion.</li>
                         </ul>
                     </li>
                     <li class="fn-item">
@@ -1883,7 +1973,7 @@ void        *monitor_routine(void *arg);
                         <div class="fn-title"><code>pthread_mutex_destroy</code></div>
                         <ul class="fn-sublist">
                             <li><strong>General:</strong> Destroys an unlocked mutex and frees any internal OS resources associated with it.</li>
-                            <li><strong>In Codexion:</strong> Called in <code>clean_data</code> (<code>utils.c</code>) and <code>cleanup_partial</code> (<code>main.c</code>) to tear down initialized mutexes safely.</li>
+                            <li><strong>In Codexion:</strong> Called in <code>clean_data</code> (<code>utils.c</code>), <code>cleanup_partial</code>, and <code>init_node_sync</code> (<code>main.c</code>) to tear down initialized mutexes safely.</li>
                             <li><strong>Why it matters:</strong> Ensures clean teardown with zero resource leaks or uninitialized-mutex crashes.</li>
                         </ul>
                     </li>
@@ -1900,8 +1990,8 @@ void        *monitor_routine(void *arg);
                         <div class="fn-title"><code>pthread_cond_init</code></div>
                         <ul class="fn-sublist">
                             <li><strong>General:</strong> Initializes a <code>pthread_cond_t</code> condition variable.</li>
-                            <li><strong>In Codexion:</strong> Called in <code>init_node</code> (<code>main.c</code>) for each <code>data-&gt;dongles[i].cond</code>.</li>
-                            <li><strong>Why it matters:</strong> Prepares the condition primitive for each dongle.</li>
+                            <li><strong>In Codexion:</strong> Called with return-code validation in <code>init_node_sync</code> (<code>main.c</code>) for each <code>data-&gt;dongles[i].cond</code>.</li>
+                            <li><strong>Why it matters:</strong> Prepares the condition primitive for each dongle and rolls back the dongle mutex if initialization fails.</li>
                         </ul>
                     </li>
                     <li class="fn-item">
@@ -1916,7 +2006,7 @@ void        *monitor_routine(void *arg);
                         <div class="fn-title"><code>pthread_cond_destroy</code></div>
                         <ul class="fn-sublist">
                             <li><strong>General:</strong> Destroys a condition variable once no threads are waiting on it.</li>
-                            <li><strong>In Codexion:</strong> Called in <code>clean_data</code> (<code>utils.c</code>) and <code>cleanup_partial</code> (<code>main.c</code>) for every initialized <code>dongles[i].cond</code>.</li>
+                            <li><strong>In Codexion:</strong> Called in <code>clean_data</code> (<code>utils.c</code>), <code>cleanup_partial</code>, and <code>init_node_sync</code> (<code>main.c</code>) for every initialized <code>dongles[i].cond</code>.</li>
                             <li><strong>Why it matters:</strong> Cleans up synchronization primitives before freeing heap memory.</li>
                         </ul>
                     </li>
@@ -1933,7 +2023,7 @@ void        *monitor_routine(void *arg);
                         <div class="fn-title"><code>gettimeofday</code> (<code>&lt;sys/time.h&gt;</code>)</div>
                         <ul class="fn-sublist">
                             <li><strong>General:</strong> Populates a <code>struct timeval</code> (<code>tv_sec</code> and <code>tv_usec</code>) with the current wall-clock time since the Unix Epoch.</li>
-                            <li><strong>In Codexion:</strong> Used in <code>get_time</code> (<code>utils.c</code>) to return milliseconds <code>(tv.tv_sec * 1000) + (tv.tv_usec / 1000)</code> for <code>start_time</code>, burnout checks, FIFO/EDF priorities, arrival timestamps, and cooldowns.</li>
+                            <li><strong>In Codexion:</strong> Used in <code>get_time</code> (<code>utils.c</code>) to return milliseconds <code>(tv.tv_sec * 1000) + (tv.tv_usec / 1000)</code> for <code>start_time</code>, burnout checks, FIFO/EDF priorities, arrival timestamps, wave delays, and cooldowns.</li>
                             <li><strong>Why it matters:</strong> Provides the millisecond clock driving the entire simulation.</li>
                         </ul>
                     </li>
@@ -1941,7 +2031,7 @@ void        *monitor_routine(void *arg);
                         <div class="fn-title"><code>usleep</code> (<code>&lt;unistd.h&gt;</code>)</div>
                         <ul class="fn-sublist">
                             <li><strong>General:</strong> Suspends execution of the calling thread for at least the given number of microseconds (<code>1 ms = 1000 &mu;s</code>).</li>
-                            <li><strong>In Codexion:</strong> Used in interruptible <code>ft_usleep</code> (<code>usleep(100)</code> chunks with <code>check_stop</code>), <code>monitor_routine</code> (<code>usleep(1000)</code>), <code>coder_routine</code> (single-coder wait &amp; odd-ID stagger), and <code>take_dongles</code> (<code>usleep(200)</code> between dual-dongle checks).</li>
+                            <li><strong>In Codexion:</strong> Used in interruptible <code>ft_usleep</code> (<code>usleep(100)</code> chunks with <code>check_stop</code>), <code>monitor_routine</code> (<code>usleep(1000)</code>), <code>coder_routine</code> (single-coder wait), <code>wait_first_request</code> (FIFO odd-ID stagger), and <code>take_dongles</code> (<code>usleep(200)</code> between dual-dongle checks).</li>
                             <li><strong>Why it matters:</strong> Yields CPU time to other threads and allows immediate simulation termination within 0.1 ms.</li>
                         </ul>
                     </li>
